@@ -1,6 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { signOut } from "@/app/auth/actions";
 import { moreSections, workspaceRoutes } from "@/lib/workspace-routes";
 
 export const metadata: Metadata = { title: workspaceRoutes.more.label };
@@ -22,6 +23,14 @@ export default function MorePage() {
           </li>
         ))}
       </ul>
+      <form action={signOut} className="mt-6">
+        <button
+          type="submit"
+          className="min-h-11 cursor-pointer rounded-md border border-divider bg-surface px-4 py-2 font-medium text-foreground hover:bg-surface-hover"
+        >
+          تسجيل الخروج
+        </button>
+      </form>
     </>
   );
 }
