@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Keep the development indicator clear of the mobile navigation.
+  devIndicators: { position: "top-left" },
   experimental: {
     agentFeedback: true,
   },

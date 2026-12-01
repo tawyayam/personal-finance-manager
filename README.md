@@ -1,36 +1,36 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Personal Finance Manager
 
-## Getting Started
+An Arabic-first, right-to-left Next.js application for personal finances. Milestone 1 provides the application shell and the route placeholders for the workspace.
 
-First, run the development server:
+## Local development
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
+Use Node.js 22.13 or newer and the pnpm version pinned in [package.json](package.json).
+
+```sh
+pnpm install --frozen-lockfile
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```sh
+pnpm lint
+pnpm build
+pnpm start
+```
 
-## Learn More
+The build checks TypeScript. `pnpm start` serves the production build. For a UI smoke check, open the four primary destinations and a section under **المزيد**. Check the bottom navigation at 360 and 412 CSS px, the right sidebar on desktop, keyboard focus, and the light appearance with either system color preference.
 
-To learn more about Next.js, take a look at the following resources:
+## Environment variables
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The shell runs without environment variables. [.env.example](.env.example) lists the [Supabase project URL and publishable key](https://supabase.com/docs/guides/getting-started/quickstarts/nextjs) for the later integration.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Environment | Configuration once Supabase is integrated |
+| --- | --- |
+| Local | Copy `.env.example` to `.env.local` and set the development project's values. |
+| Vercel Preview | Set the variables in the Preview environment using the development or preview project's values. |
+| Vercel Production | Set the variables in the Production environment using the production project's values. |
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Next.js exposes variables prefixed with `NEXT_PUBLIC_` to the browser. Keep secret and service-role keys server-side, and keep local credentials out of version control.
