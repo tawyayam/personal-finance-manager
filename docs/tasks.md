@@ -121,6 +121,8 @@ Users can manage accounts and categories and create or correct core transactions
 
 ## 6. Entrusted money
 
+**Status** Implemented. The Supabase migration is applied. Verification covered opening arrangements, new receipts, linked transfers, settlements and returns, backdated corrections, concurrent writes, and workspace isolation.
+
 **Objective**  
 Track each entrusted arrangement and account movement accurately.
 

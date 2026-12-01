@@ -55,6 +55,19 @@ export async function saveCore(entity: CoreEntity, originalSubject: string, draf
       ? client.rpc("save_core_category", { ...args, category_key: id })
       : client.rpc("save_core_transaction", { ...args, transaction_key: id }));
 
+  const failure = financialWriteError(error, entity);
+  if (failure) return failure;
+  const saved = z.guid().safeParse(data);
+  if (error || !saved.success) return { message: "تعذّر تأكيد الحفظ. حاول مرة أخرى." };
+
+  revalidateCoreActivity();
+  revalidatePath("/more/categories");
+  if (entity !== "transaction") revalidatePath("/setup");
+  return { id: saved.data };
+}
+
+export function financialWriteError(error: { code: string; details: string | null } | null, entity: CoreEntity = "transaction"):
+  Exclude<CoreResult, { id: string }> | undefined {
   switch (error?.code) {
     case "42501":
     case "PGRST301":
@@ -84,16 +97,14 @@ export async function saveCore(entity: CoreEntity, originalSubject: string, draf
   if (error && /^(22|23)/.test(error.code)) {
     return { message: "تعذّر قبول أحد المبالغ أو الارتباطات. راجع البيانات قبل الحفظ." };
   }
+}
 
-  const saved = z.guid().safeParse(data);
-  if (error || !saved.success) return { message: "تعذّر تأكيد الحفظ. حاول مرة أخرى." };
-
+export function revalidateCoreActivity() {
   revalidatePath("/accounts");
   revalidatePath("/accounts/[id]", "page");
   revalidatePath("/transactions");
   revalidatePath("/transactions/[id]", "page");
   revalidatePath("/transactions/new");
-  revalidatePath("/more/categories");
-  if (entity !== "transaction") revalidatePath("/setup");
-  return { id: saved.data };
+  revalidatePath("/more/entrusted-money");
+  revalidatePath("/more/entrusted-money/[id]", "page");
 }

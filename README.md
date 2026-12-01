@@ -63,3 +63,11 @@ The app reads these pages through `get_core_workspace()` and uses `save_core_acc
 Each write locks the workspace and checks its version. A create retry with the same transaction ID and payload returns the saved record. Transaction edits and voids preserve the prior values in `transaction_revisions` and revalidate closing balances through every affected date. An account opening correction changes the baseline and preserves transaction rows. Changing the workspace's opening totals also rechecks the initial savings limit against its opening liabilities. Amounts are returned as baisa strings.
 
 Run the [core transactions SQL test](supabase/tests/core_transactions.sql) as the migration role. It uses two authenticated test workspaces and an anonymous role and rolls back its fixtures. The [concurrent debit test](supabase/tests/core_transactions_concurrency.mjs) uses three independent PostgreSQL connections to a disposable database with the migrations applied.
+
+## Entrusted money
+
+Open **المزيد → الأمانات** to see opening arrangements and new receipts, record linked transfers, confirm payments that settle money owed to the owner, and record partial or full returns. Account and transaction history use the same ledger. The entrusted-money list shows current cash, outstanding entrusted liabilities, and available personal funds as of today in Muscat.
+
+`get_entrusted_workspace()` reads arrangements and their history. `save_entrusted_movement()` records and corrects movements under the same workspace lock as core transactions. An opening arrangement has an explicit opening liability. A posted arrangement starts with one initial receipt created atomically with its record. Only an explicit opening correction changes the opening snapshot. Edits and voids revalidate affected account and liability balances by date and preserve movement revisions. Both RPCs require an authenticated Google session.
+
+Run the [entrusted money SQL test](supabase/tests/entrusted_money.sql) as the migration role. It rolls back its fixtures. The [concurrent receipt and return test](supabase/tests/entrusted_money_concurrency.mjs) uses three independent PostgreSQL connections to a disposable migrated database.

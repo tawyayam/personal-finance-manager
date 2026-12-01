@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronLeft, Plus } from "lucide-react";
 import Link from "next/link";
 import { formatBaisa } from "@/features/setup/model";
-import { transactionKinds, type Transaction } from "./model";
+import { transactionLabel, type Transaction } from "./model";
 
 export const panel = "rounded-lg border border-divider bg-surface";
 export const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-accent px-4 py-2 font-medium text-on-accent hover:brightness-95 disabled:opacity-60";
@@ -75,7 +75,7 @@ export function TransactionList({ rows, today, accountId }: { rows: Transaction[
               <span className="col-start-1 row-start-1 min-w-0 wrap-anywhere sm:col-start-2">
                 <span className="block font-medium"><bdi>{row.description}</bdi></span>
                 <span className="block text-sm text-muted">
-                  {transactionKinds[row.kind]}
+                  {transactionLabel(row)}
                   {row.category_name && <> · <bdi>{row.category_name}</bdi></>}
                   {!accountId && (row.source_name || row.destination_name) && (
                     <> · <bdi>{[row.source_name, row.destination_name].filter(Boolean).join(" / ")}</bdi></>

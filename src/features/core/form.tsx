@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import type { CoreResult } from "./actions";
-import { categoryKindSchema, transactionKinds, type Account, type Category, type Transaction, type TransactionKind } from "./model";
+import { categoryKindSchema, coreTransactionKindSchema, coreTransactionKinds, type Account, type Category, type Transaction, type CoreTransactionKind } from "./model";
 import { accountTypes, formatBaisa, openingAccountLabel } from "@/features/setup/model";
 import { inputStyle, primary, secondary } from "./presentation";
 
@@ -19,7 +19,7 @@ export type FormConfig =
   | (FormId & { entity: "category"; operation: "rename" | "archive"; category: Category })
   | (FormId & { entity: "transaction"; operation: "create" | "edit";
       accounts: Account[]; categories: Category[]; today: string; openingDate: string;
-      transaction?: Transaction; initialKind?: TransactionKind; initialSource?: string })
+      transaction?: Transaction; initialKind?: CoreTransactionKind; initialSource?: string })
   | (FormId & { entity: "transaction"; operation: "void"; label: string });
 
 export type Confirmation = { label: string; title: string; description: string; submit: string };
@@ -29,7 +29,7 @@ type FieldProps = {
   type?: "text" | "date" | "amount" | "textarea"; min?: string; max?: string; options?: Option[];
 };
 
-function Field({ name, label, error, optional, defaultValue, type = "text", min, max, options }: FieldProps) {
+export function Field({ name, label, error, optional, defaultValue, type = "text", min, max, options }: FieldProps) {
   const field = { name, defaultValue, required: !optional, "aria-invalid": !!error, className: inputStyle };
   return (
     <label className="block min-w-0 space-y-1.5">
@@ -57,8 +57,8 @@ function Field({ name, label, error, optional, defaultValue, type = "text", min,
 }
 
 const accountOptions = Object.entries(accountTypes).map(([value, label]) => ({ value, label }));
-const kindOptions = categoryKindSchema.options.map((value) => ({ value, label: transactionKinds[value] }));
-const rawOmr = (baisa: string) => formatBaisa(baisa).replaceAll(",", "");
+const kindOptions = categoryKindSchema.options.map((value) => ({ value, label: coreTransactionKinds[value] }));
+export const rawOmr = (baisa: string) => formatBaisa(baisa).replaceAll(",", "");
 
 function AccountFields({ config, errors }: { config: Extract<FormConfig, { entity: "account" }>; errors: FormState["fields"] }) {
   if (config.operation === "deactivate") return null;
@@ -95,7 +95,9 @@ function TransactionFields({ config, errors }: {
   errors: FormState["fields"];
 }) {
   const previous = config.transaction;
-  const [kind, setKind] = useState<TransactionKind>(previous?.kind ?? config.initialKind ?? "expense");
+  const [kind, setKind] = useState<CoreTransactionKind>(
+    coreTransactionKindSchema.safeParse(previous?.kind).data ?? config.initialKind ?? "expense",
+  );
   const accountChoices = config.accounts.flatMap((account, index) => (
     account.deactivated_on && account.id !== previous?.source_account_id && account.id !== previous?.destination_account_id
       ? []
@@ -113,11 +115,11 @@ function TransactionFields({ config, errors }: {
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">نوع المعاملة</legend>
         <div className="grid grid-cols-3 gap-2">
-          {(Object.keys(transactionKinds) as TransactionKind[]).map((value) => (
+          {coreTransactionKindSchema.options.map((value) => (
             <label key={value} className="relative cursor-pointer">
               <input className="peer sr-only" type="radio" name="kind" value={value} checked={kind === value} onChange={() => setKind(value)} />
               <span className="flex min-h-11 items-center justify-center rounded-md border border-divider px-1.5 py-2 text-center text-sm font-medium peer-checked:border-accent peer-checked:bg-accent-surface peer-checked:text-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
-                {transactionKinds[value]}
+                {coreTransactionKinds[value]}
               </span>
             </label>
           ))}
@@ -136,29 +138,60 @@ function TransactionFields({ config, errors }: {
   );
 }
 
-export function CoreFormClient({ config, save, confirmation, submit = "حفظ", children }: {
+export function CoreFormClient({ config, save, confirmation, submit }: {
   config: FormConfig;
   save: (values: FormValues) => Promise<CoreResult>;
   confirmation?: Confirmation;
   submit?: string;
-  children?: ReactNode;
+}) {
+  return (
+    <FinancialForm save={(values) => {
+      if (config.entity === "transaction" && config.operation !== "void") {
+        for (const reference of ["source_account_id", "destination_account_id", "category_id"]) values[reference] ??= "";
+      }
+      return save(values);
+    }}
+    successHref={(id) => {
+      if (config.entity === "account" && config.operation === "create") return "/accounts/" + id + "?saved=1";
+      if (config.entity === "transaction" && config.operation !== "void") return "/transactions/" + id + "?saved=1";
+      if (config.entity === "category" && config.operation === "create") return "/more/categories?saved=1";
+    }} confirmation={confirmation} submit={submit}
+      successMessage={config.operation === "void" ? "أُلغيت المعاملة." : "حُفظ التغيير."}>
+      {(errors) => <>
+        {config.entity === "account" && <AccountFields config={config} errors={errors} />}
+        {config.entity === "category" && <CategoryFields config={config} errors={errors} />}
+        {config.entity === "transaction" && config.operation !== "void" && <TransactionFields config={config} errors={errors} />}
+      </>}
+    </FinancialForm>
+  );
+}
+
+export function FinancialForm({ save, confirmation, submit = "حفظ", children, successHref, successMessage = "حُفظ التغيير." }: {
+  save: (values: FormValues) => Promise<CoreResult>;
+  confirmation?: Confirmation;
+  submit?: string;
+  children?: (errors: FormState["fields"]) => ReactNode;
+  successHref?: (id: string) => string | undefined;
+  successMessage?: string;
 }) {
   const router = useRouter();
   const [failure, setFailure] = useState<FormState | null>(null);
   const [notice, setNotice] = useState("");
   const [pending, startTransition] = useTransition();
   const errorRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { if (failure) errorRef.current?.focus(); }, [failure]);
+  useEffect(() => {
+    if (!failure) return;
+    errorRef.current?.focus({ preventScroll: true });
+    footerRef.current?.scrollIntoView({ block: "nearest" });
+  }, [failure]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     const formData = new FormData(event.currentTarget);
     const values: FormValues = Object.fromEntries(Array.from(formData, ([key, value]) => [key, String(value)]));
-    if (config.entity === "transaction" && config.operation !== "void") {
-      for (const reference of ["source_account_id", "destination_account_id", "category_id"]) values[reference] ??= "";
-    }
     setFailure(null);
     setNotice("");
     startTransition(async () => {
@@ -170,16 +203,9 @@ export function CoreFormClient({ config, save, confirmation, submit = "حفظ", 
         }
 
         dialog.current?.close();
-        if (config.entity === "account" && config.operation === "create") {
-          router.push("/accounts/" + result.id + "?saved=1");
-        } else if (config.entity === "transaction" && config.operation !== "void") {
-          router.push("/transactions/" + result.id + "?saved=1");
-        } else {
-          setNotice(config.operation === "void" ? "أُلغيت المعاملة." : "حُفظ التغيير.");
-          if (config.entity === "category" && config.operation === "create") {
-            router.push("/more/categories?saved=1");
-          }
-        }
+        const href = successHref?.(result.id);
+        if (href) router.push(href);
+        else setNotice(successMessage);
       } catch {
         setFailure({ message: "تعذّر الاتصال للحفظ. حاول مرة أخرى، وستبقى البيانات في النموذج." });
       }
@@ -189,20 +215,19 @@ export function CoreFormClient({ config, save, confirmation, submit = "حفظ", 
   const form = (
     <form noValidate onSubmit={onSubmit} className="space-y-4">
       <fieldset disabled={pending} className="space-y-4">
-        {config.entity === "account" && <AccountFields config={config} errors={failure?.fields} />}
-        {config.entity === "category" && <CategoryFields config={config} errors={failure?.fields} />}
-        {config.entity === "transaction" && config.operation !== "void" && <TransactionFields config={config} errors={failure?.fields} />}
-        {children}
-        {failure && (
-          <div ref={errorRef} tabIndex={-1} role="alert" className="rounded-md border border-danger/30 px-3 py-2 text-sm text-danger">
-            <p>{failure.message}</p>
-            {failure.sessionExpired && <a href="/login" target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-11 items-center underline">سجّل الدخول في تبويب جديد</a>}
+        {children?.(failure?.fields)}
+        <div ref={footerRef} className="space-y-4">
+          {failure && (
+            <div ref={errorRef} tabIndex={-1} role="alert" className="rounded-md border border-danger/30 px-3 py-2 text-sm text-danger">
+              <p>{failure.message}</p>
+              {failure.sessionExpired && <a href="/login" target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-11 items-center underline">سجّل الدخول في تبويب جديد</a>}
+            </div>
+          )}
+          {notice && !confirmation && <p role="status" className="text-sm text-success">{notice}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={primary + " cursor-pointer"}>{pending ? "جارٍ الحفظ…" : confirmation?.submit ?? submit}</button>
+            {confirmation && <button type="button" className={secondary + " cursor-pointer"} onClick={() => dialog.current?.close()}>رجوع</button>}
           </div>
-        )}
-        {notice && !confirmation && <p role="status" className="text-sm text-success">{notice}</p>}
-        <div className="flex flex-wrap gap-2">
-          <button type="submit" className={primary + " cursor-pointer"}>{pending ? "جارٍ الحفظ…" : confirmation?.submit ?? submit}</button>
-          {confirmation && <button type="button" className={secondary + " cursor-pointer"} onClick={() => dialog.current?.close()}>رجوع</button>}
         </div>
       </fieldset>
     </form>

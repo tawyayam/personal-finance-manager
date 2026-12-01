@@ -31,6 +31,7 @@ export async function proxy(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const hasFinancialForm = path === "/setup" || path === "/more/categories"
+    || /^\/more\/entrusted-money(?:\/|$)/.test(path)
     || /^\/(?:accounts|transactions)(?:\/|$)/.test(path);
   // Financial actions verify the session and can tell an expired form to sign in again.
   if (hasFinancialForm && request.method === "POST" && request.headers.has("next-action")) {

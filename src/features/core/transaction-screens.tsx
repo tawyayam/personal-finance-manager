@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { EntrustedForm } from "@/features/entrusted/form";
+import { entrustedPath } from "@/features/entrusted/model";
+import { EntrustedEditScreen } from "@/features/entrusted/screens";
 import { CoreForm } from "./form-action";
 import { loadCoreWorkspace } from "./queries";
-import { historyPage, transactionKindSchema, transactionKinds } from "./model";
+import { coreTransactionKindSchema, historyPage, transactionLabel } from "./model";
 import { DateValue, Heading, HistoryPages, LoadError, Money, panel, secondary, Status, TransactionList } from "./presentation";
 
 const back = { title: "المعاملات", href: "/transactions" };
@@ -28,7 +31,7 @@ export async function TransactionsScreen({ query }: { query: { page?: string | s
 export async function TransactionScreen({ id, mode, query }: {
   id?: string;
   mode: "new" | "view" | "edit";
-  query?: { account?: string | string[]; kind?: string | string[]; saved?: string | string[] };
+  query?: { account?: string | string[]; kind?: string | string[]; saved?: string | string[]; voided?: string | string[] };
 }) {
   if (id && !z.guid().safeParse(id).success) notFound();
   const path = id ? "/transactions/" + id : "/transactions/new";
@@ -38,11 +41,14 @@ export async function TransactionScreen({ id, mode, query }: {
   const row = workspace.transactions[0];
   if (id && !row) notFound();
   if (mode === "edit" && row.is_voided) notFound();
+  if (mode === "edit" && row.obligation_id) {
+    return <EntrustedEditScreen movement={row} version={workspace.data_version} />;
+  }
 
   const form = { entity: "transaction", id: id ?? crypto.randomUUID(), version: workspace.data_version } as const;
 
   if (mode !== "view") {
-    const kind = transactionKindSchema.safeParse(query?.kind).data;
+    const kind = coreTransactionKindSchema.safeParse(query?.kind).data;
     const source = workspace.accounts.find((account) => !account.deactivated_on && account.id === query?.account)?.id;
     return (
       <>
@@ -70,9 +76,10 @@ export async function TransactionScreen({ id, mode, query }: {
     <>
       <Heading title={row.description} back={back} action={!row.is_voided ? { title: "تعديل المعاملة", href: path + "/edit" } : undefined} />
       {query?.saved === "1" && <p role="status" className="mb-4 text-sm text-success">حُفظت المعاملة.</p>}
+      {query?.voided === "1" && row.is_voided && <p role="status" className="mb-4 text-sm text-success">أُلغيت المعاملة.</p>}
       <section className={panel + " max-w-2xl overflow-hidden"} aria-label="تفاصيل المعاملة">
         <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-divider bg-surface-subtle p-4 sm:px-6">
-          <span className="font-medium">{transactionKinds[row.kind]}</span>
+          <span className="font-medium">{transactionLabel(row)}</span>
           <span className="text-xl font-semibold"><Money baisa={row.amount_baisa} /></span>
         </div>
         <dl className="divide-y divide-divider px-4 sm:px-6">
@@ -83,20 +90,29 @@ export async function TransactionScreen({ id, mode, query }: {
           )}
           {row.source_account_id && <DetailRow label={row.kind === "transfer" ? "من حساب" : "الحساب"}><AccountLink id={row.source_account_id} name={row.source_name} /></DetailRow>}
           {row.destination_account_id && <DetailRow label={row.kind === "transfer" ? "إلى حساب" : "الحساب"}><AccountLink id={row.destination_account_id} name={row.destination_name} /></DetailRow>}
+          {row.obligation_id && (
+            <DetailRow label="الأمانة المرتبطة"><Link href={entrustedPath + "/" + row.obligation_id} className="font-medium text-accent hover:underline">
+              <bdi>{row.obligation_owner}</bdi>
+            </Link></DetailRow>
+          )}
           {row.category_name && <DetailRow label="التصنيف"><bdi>{row.category_name}</bdi></DetailRow>}
           {row.notes && <DetailRow label="ملاحظات"><span className="whitespace-pre-wrap">{row.notes}</span></DetailRow>}
         </dl>
       </section>
       {!row.is_voided && (
         <div className="mt-5">
-          <CoreForm
+          {row.obligation_id ? (
+            <EntrustedForm subject={subject} command={{
+              operation: "void", arrangement: row.obligation_id, transaction: row.id, version: workspace.data_version,
+            }} />
+          ) : <CoreForm
             subject={subject}
             config={{ ...form, operation: "void", label: row.description }}
             confirmation={{
               label: "إلغاء المعاملة", title: "إلغاء المعاملة", submit: "إلغاء المعاملة",
               description: 'سيُستبعد أثر «' + row.description + '» عند احتساب الأرصدة، وستبقى المعاملة ظاهرة في السجل بحالة ملغاة.',
             }}
-          />
+          />}
         </div>
       )}
     </>

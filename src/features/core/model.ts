@@ -3,8 +3,15 @@ import {
   accountTypeSchema, amountInputSchema, gregorianDateSchema, positiveAmountInputSchema, workspaceVersionSchema,
 } from "@/features/setup/model";
 
-export const transactionKinds = { income: "دخل", expense: "مصروف", transfer: "تحويل داخلي" } as const;
-export const transactionKindSchema = z.enum(["income", "expense", "transfer"]);
+export const coreTransactionKinds = { income: "دخل", expense: "مصروف", transfer: "تحويل داخلي" } as const;
+export const transactionKinds = {
+  ...coreTransactionKinds, entrusted_initial: "استلام أمانة", entrusted_top_up: "استلام مبلغ إضافي",
+  entrusted_use: "دفع نيابةً عن صاحب الأمانة", entrusted_return: "إرجاع أمانة",
+} as const;
+export const coreTransactionKindSchema = z.enum(["income", "expense", "transfer"]);
+export const transactionKindSchema = z.enum([
+  ...coreTransactionKindSchema.options, "entrusted_initial", "entrusted_top_up", "entrusted_use", "entrusted_return",
+]);
 export const categoryKindSchema = z.enum(["income", "expense"]);
 const name = z.string().trim().min(1, "أدخل الاسم.");
 const description = z.string().trim().min(1, "أدخل وصف المعاملة.");
@@ -25,6 +32,7 @@ export const transactionSchema = z.object({
   description, notes: z.string().nullable(), is_voided: z.boolean(),
   source_account_id: id.nullable(), destination_account_id: id.nullable(), category_id: id.nullable(),
   source_name: z.string().nullable(), destination_name: z.string().nullable(), category_name: z.string().nullable(),
+  obligation_id: id.nullable().default(null), obligation_owner: z.string().nullable().default(null),
 });
 export const coreWorkspaceSchema = z.object({
   opening_date: gregorianDateSchema, today: gregorianDateSchema, data_version: workspaceVersionSchema,
@@ -35,7 +43,10 @@ export const coreWorkspaceSchema = z.object({
 export type Account = z.infer<typeof accountSchema>;
 export type Category = z.infer<typeof categorySchema>;
 export type Transaction = z.infer<typeof transactionSchema>;
-export type TransactionKind = z.infer<typeof transactionKindSchema>;
+export type CoreTransactionKind = z.infer<typeof coreTransactionKindSchema>;
+export function transactionLabel(row: Pick<Transaction, "kind" | "obligation_id">) {
+  return row.kind === "transfer" && row.obligation_id ? "تحويل مرتبط بأمانة" : transactionKinds[row.kind];
+}
 
 export const accountDraft = z.discriminatedUnion("operation", [
   z.strictObject({ operation: z.literal("create"), ...ticket, name, account_type: accountTypeSchema, opening_date: gregorianDateSchema, amount: amountInputSchema }),
@@ -51,7 +62,7 @@ export const categoryDraft = z.discriminatedUnion("operation", [
 ]);
 
 const transactionDraftFields = {
-  ...ticket, kind: transactionKindSchema, amount: positiveAmountInputSchema, effective_on: gregorianDateSchema,
+  ...ticket, kind: coreTransactionKindSchema, amount: positiveAmountInputSchema, effective_on: gregorianDateSchema,
   description, notes: z.string().trim(), source_account_id: z.string(),
   destination_account_id: z.string(), category_id: z.string(),
 };
