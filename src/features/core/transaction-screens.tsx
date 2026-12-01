@@ -4,6 +4,12 @@ import { z } from "zod";
 import { EntrustedForm } from "@/features/entrusted/form";
 import { entrustedPath } from "@/features/entrusted/model";
 import { EntrustedEditScreen } from "@/features/entrusted/screens";
+import { PrincipalForm } from "@/features/principal/form";
+import { principalMovement, principalSections } from "@/features/principal/model";
+import { PrincipalEditScreen } from "@/features/principal/screens";
+import { SavingsForm } from "@/features/savings/form";
+import { savingsPath } from "@/features/savings/model";
+import { SavingsEditScreen } from "@/features/savings/screens";
 import { CoreForm } from "./form-action";
 import { loadCoreWorkspace } from "./queries";
 import { coreTransactionKindSchema, historyPage, transactionLabel } from "./model";
@@ -40,8 +46,11 @@ export async function TransactionScreen({ id, mode, query }: {
   const { workspace, subject } = data;
   const row = workspace.transactions[0];
   if (id && !row) notFound();
+  const principal = row ? principalMovement(row.kind) : null;
   if (mode === "edit" && row.is_voided) notFound();
+  if (mode === "edit" && row.goal_id) return <SavingsEditScreen movement={row} version={workspace.data_version} />;
   if (mode === "edit" && row.obligation_id) {
+    if (principal) return <PrincipalEditScreen {...principal} movement={row} version={workspace.data_version} />;
     return <EntrustedEditScreen movement={row} version={workspace.data_version} />;
   }
 
@@ -91,17 +100,30 @@ export async function TransactionScreen({ id, mode, query }: {
           {row.source_account_id && <DetailRow label={row.kind === "transfer" ? "من حساب" : "الحساب"}><AccountLink id={row.source_account_id} name={row.source_name} /></DetailRow>}
           {row.destination_account_id && <DetailRow label={row.kind === "transfer" ? "إلى حساب" : "الحساب"}><AccountLink id={row.destination_account_id} name={row.destination_name} /></DetailRow>}
           {row.obligation_id && (
-            <DetailRow label="الأمانة المرتبطة"><Link href={entrustedPath + "/" + row.obligation_id} className="font-medium text-accent hover:underline">
+            <DetailRow label={principal ? "المبلغ المستحق المرتبط" : "الأمانة المرتبطة"}><Link
+              href={(principal ? principalSections[principal.direction].path : entrustedPath) + "/" + row.obligation_id}
+              className="font-medium text-accent hover:underline">
               <bdi>{row.obligation_owner}</bdi>
             </Link></DetailRow>
           )}
           {row.category_name && <DetailRow label="التصنيف"><bdi>{row.category_name}</bdi></DetailRow>}
+          {row.goal_id && <DetailRow label="هدف الادخار"><Link href={savingsPath + "/" + row.goal_id}
+            className="font-medium text-accent hover:underline"><bdi>{row.goal_name}</bdi></Link></DetailRow>}
           {row.notes && <DetailRow label="ملاحظات"><span className="whitespace-pre-wrap">{row.notes}</span></DetailRow>}
         </dl>
       </section>
       {!row.is_voided && (
         <div className="mt-5">
-          {row.obligation_id ? (
+          {row.goal_id ? (
+            <SavingsForm subject={subject} command={{
+              operation: "void", goal: row.goal_id, transaction: row.id, version: workspace.data_version,
+            }} />
+          ) : row.obligation_id && principal ? (
+            <PrincipalForm subject={subject} command={{
+              direction: principal.direction, operation: "void", arrangement: row.obligation_id,
+              transaction: row.id, version: workspace.data_version,
+            }} />
+          ) : row.obligation_id ? (
             <EntrustedForm subject={subject} command={{
               operation: "void", arrangement: row.obligation_id, transaction: row.id, version: workspace.data_version,
             }} />

@@ -93,6 +93,16 @@ export function financialWriteError(error: { code: string; details: string | nul
       return { message: "اختر تصنيفًا متاحًا يطابق نوع المعاملة.", fields: { category_id: "اختر تصنيفًا متاحًا." } };
     case "P5006":
       return { message: "أحد الحسابات متوقف. اختر حسابًا نشطًا أو راجع تاريخ المعاملة المسجلة." };
+    case "P8003": {
+      const message = "يؤدي هذا التغيير إلى تجاوز مخصّص ادخار مسجّل للأموال الشخصية المتاحة";
+      try {
+        const details = z.object({ date: z.iso.date() }).safeParse(JSON.parse(error.details ?? ""));
+        if (details.success) return { message: message + " (" + details.data.date + ")." };
+      } catch {
+        // A date is optional when reporting an affected allocation.
+      }
+      return { message: message + "." };
+    }
   }
   if (error && /^(22|23)/.test(error.code)) {
     return { message: "تعذّر قبول أحد المبالغ أو الارتباطات. راجع البيانات قبل الحفظ." };
@@ -107,4 +117,11 @@ export function revalidateCoreActivity() {
   revalidatePath("/transactions/new");
   revalidatePath("/more/entrusted-money");
   revalidatePath("/more/entrusted-money/[id]", "page");
+  revalidatePath("/more/receivables");
+  revalidatePath("/more/receivables/[id]", "page");
+  revalidatePath("/more/payables");
+  revalidatePath("/more/payables/[id]", "page");
+  revalidatePath("/more/budgets");
+  revalidatePath("/more/savings");
+  revalidatePath("/more/savings/[id]", "page");
 }

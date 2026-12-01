@@ -16,6 +16,28 @@ export function DateValue({ date }: { date: string }) {
   return <bdi dir="ltr" className="tabular-nums">{date}</bdi>;
 }
 
+export function AmountProgress({ amount, target, label, tone = "success" }: {
+  amount: string; target: string; label: string; tone?: "success" | "warning" | "accent";
+}) {
+  if (target === "0") return null;
+  const full = BigInt(1000);
+  const tenths = BigInt(amount) * full / BigInt(target);
+  const width = Number(tenths > full ? full : tenths) / 10;
+  const fraction = tenths % BigInt(10);
+  const percent = tenths === full && BigInt(amount) > BigInt(target)
+    ? ">100%" : (tenths / BigInt(10)).toString() + (fraction ? "." + fraction : "") + "%";
+  const fill = { success: "bg-success", warning: "bg-warning", accent: "bg-accent" }[tone];
+  return (
+    <div className="flex min-w-0 items-center gap-2 text-xs text-muted">
+      <div role="progressbar" aria-label={label} aria-valuenow={width}
+        aria-valuetext={percent} className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-divider">
+        <div className={"h-full rounded-full " + fill} style={{ width: width + "%" }} />
+      </div>
+      <bdi dir="ltr" className="tabular-nums">{percent}</bdi>
+    </div>
+  );
+}
+
 export function Heading({ title, action, back }: {
   title: string;
   action?: { title: string; href: string; create?: boolean };

@@ -7,7 +7,8 @@ import { moreSections } from "@/lib/workspace-routes";
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return moreSections.filter(({ slug }) => slug !== "entrusted-money").map(({ slug }) => ({ section: slug }));
+  return moreSections.filter(({ slug }) => !["entrusted-money", "receivables", "payables", "budgets", "savings"].includes(slug))
+    .map(({ slug }) => ({ section: slug }));
 }
 
 function getSection(slug: string) {

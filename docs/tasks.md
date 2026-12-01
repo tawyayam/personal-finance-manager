@@ -10,7 +10,6 @@ Use the [PRD](PRD.md) for product scope and the [design specification](DESIGN.md
 | Historical entries and reporting periods | Specify which historical dates are valid, how entries dated on or before the workspace opening date reconcile with opening records when permitted, how opening entries appear in history, and which time zone defines the Gregorian reporting month. | Milestone 2 sign-off |
 | Balance and movement limits | Confirm when negative account balances are allowed, which limits apply to repayments, returns, allocations, and releases, and whether inactive accounts may be used for new movements. For entrusted money, clarify how a withdrawal differs from a return and how each affects the liability and associated account. | Milestone 2 sign-off |
 | Corrections and change history | Confirm which posted records can be edited or deleted, how to handle changes with dependent records such as repayments, and when a correction would instead require a reversal or be rejected. The PRD requires traceability and movement histories. Confirm whether v1 also needs a user-visible edit and deletion history, what it would show, and how long it is retained. | Milestone 2 sign-off for the data model, then milestone 5 for the correction workflow and milestone 10 for any approved history UI |
-| Budget usage | Confirm how overall and category limits interact when one is exceeded and the other has capacity, and how to present amounts after a limit is exceeded. Use the agreed reporting-period and correction rules for recalculation. | Milestone 8 |
 | Restore behavior | Confirm whether restoration replaces a workspace, merges records, or offers both. Define conflicts, duplicates, repeated imports, and any applicable history retention. Assess the effect on schema and relationships in milestone 2 and approve the product behavior before building restore. | Milestone 2 sign-off for any storage requirements, then milestone 11 for the restore workflow |
 
 ### Available Personal Funds
@@ -140,6 +139,8 @@ A user can trace an entrusted balance from opening position or receipt through s
 
 ## 7. Receivables and payables
 
+**Status** Implemented. The Supabase migration is applied. Verification covered both origination and repayment directions, opening corrections, backdated changes, concurrent writes, workspace isolation, and preservation of existing hosted data.
+
 **Objective**  
 Track money lent and borrowed in two distinct sections, with accurate outstanding amounts.
 
@@ -156,6 +157,8 @@ Milestones 4 and 5. The entrusted-money model from milestone 6 supplies cases fo
 Partial and full repayments reconcile both account and outstanding principal balances in each direction. Tests verify that lending and repayment of borrowed principal are excluded from expenses, borrowing and repayment of lent principal are excluded from income, and obligations for the same person remain independent.
 
 ## 8. Budgets, savings goals, and allocations
+
+**Status** Implemented. The Supabase migration is applied. Verification covered independent budget limits, expense corrections across reporting months, opening reservations, dated savings movements, concurrent writes, and workspace isolation.
 
 **Objective**  
 Provide spending limits and earmarks while preserving the actual cash balances.

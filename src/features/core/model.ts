@@ -7,10 +7,15 @@ export const coreTransactionKinds = { income: "دخل", expense: "مصروف", t
 export const transactionKinds = {
   ...coreTransactionKinds, entrusted_initial: "استلام أمانة", entrusted_top_up: "استلام مبلغ إضافي",
   entrusted_use: "دفع نيابةً عن صاحب الأمانة", entrusted_return: "إرجاع أمانة",
+  principal_lent: "إقراض مبلغ", principal_collected: "تحصيل مبلغ مستحق",
+  principal_borrowed: "اقتراض مبلغ", principal_repaid: "سداد مبلغ مستحق",
+  savings_allocate: "تخصيص للادخار", savings_release: "تحرير مخصص ادخار",
 } as const;
 export const coreTransactionKindSchema = z.enum(["income", "expense", "transfer"]);
 export const transactionKindSchema = z.enum([
   ...coreTransactionKindSchema.options, "entrusted_initial", "entrusted_top_up", "entrusted_use", "entrusted_return",
+  "principal_lent", "principal_collected", "principal_borrowed", "principal_repaid",
+  "savings_allocate", "savings_release",
 ]);
 export const categoryKindSchema = z.enum(["income", "expense"]);
 const name = z.string().trim().min(1, "أدخل الاسم.");
@@ -33,6 +38,7 @@ export const transactionSchema = z.object({
   source_account_id: id.nullable(), destination_account_id: id.nullable(), category_id: id.nullable(),
   source_name: z.string().nullable(), destination_name: z.string().nullable(), category_name: z.string().nullable(),
   obligation_id: id.nullable().default(null), obligation_owner: z.string().nullable().default(null),
+  goal_id: id.nullable().default(null), goal_name: z.string().nullable().default(null),
 });
 export const coreWorkspaceSchema = z.object({
   opening_date: gregorianDateSchema, today: gregorianDateSchema, data_version: workspaceVersionSchema,
