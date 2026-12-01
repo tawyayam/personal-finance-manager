@@ -2,34 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { historyPage } from "@/features/core/model";
-import { AmountProgress, DateValue, Heading, inputStyle, LoadError, Money, panel, secondary, Status } from "@/features/core/presentation";
+import { DateValue, Heading, inputStyle, LoadError, Money, panel, secondary, Status } from "@/features/core/presentation";
 import { loadBudgetWorkspace, saveBudgetLimit } from "./data";
 import { BudgetLimitForm } from "./form";
-import { budgetHref, budgetsPath, monthInput, type BudgetUsage } from "./model";
-
-function Usage({ value, title }: { value: BudgetUsage; title: string }) {
-  const exceeded = value.remaining_baisa?.startsWith("-") ?? false;
-  return (
-    <div className="space-y-3">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm min-[430px]:grid-cols-3">
-        <div><dt className="text-muted">الحد</dt><dd className="font-medium">
-          {value.limit_baisa === null ? "غير محدد" : <Money baisa={value.limit_baisa} />}
-        </dd></div>
-        <div><dt className="text-muted">الإنفاق الفعلي</dt><dd className="font-medium"><Money baisa={value.spent_baisa} /></dd></div>
-        {value.remaining_baisa !== null && <div>
-          <dt className={exceeded ? "text-warning" : "text-muted"}>{exceeded ? "مقدار التجاوز" : "المتبقي"}</dt>
-          <dd className={exceeded ? "font-semibold text-warning" : "font-medium"}>
-            <Money baisa={exceeded ? value.remaining_baisa.slice(1) : value.remaining_baisa} />
-          </dd>
-        </div>}
-      </dl>
-      {value.limit_baisa === "0" ? <Status tone={exceeded ? "warning" : "neutral"}>
-        {exceeded ? "تم تجاوز الحد" : "ضمن الحد"}
-      </Status> : value.limit_baisa !== null && <AmountProgress amount={value.spent_baisa} target={value.limit_baisa}
-        label={"استخدام حد " + title} tone={exceeded ? "warning" : "accent"} />}
-    </div>
-  );
-}
+import { budgetHref, budgetsPath, monthInput } from "./model";
+import { BudgetUsageSummary } from "./usage";
 
 export async function BudgetScreen({ query }: {
   query: { month?: string | string[]; category?: string | string[]; edit?: string | string[]; page?: string | string[]; saved?: string | string[] };
@@ -84,7 +61,7 @@ export async function BudgetScreen({ query }: {
             {workspace.overall.limit_baisa === null ? "تعيين الحد" : "تعديل الحد"}
           </Link>
         </div>
-        <Usage title="الإنفاق الإجمالي" value={workspace.overall} />
+        <BudgetUsageSummary title="الإنفاق الإجمالي" value={workspace.overall} />
       </section>
       <section className="mb-6" aria-labelledby="budget-categories">
         <h2 id="budget-categories" className="mb-3 text-xl font-semibold">حدود التصنيفات</h2>
@@ -107,7 +84,7 @@ export async function BudgetScreen({ query }: {
                     </Link>
                   </div>
                 </div>
-                <Usage title={item.name} value={item} />
+                <BudgetUsageSummary title={item.name} value={item} />
               </li>
             ))}
           </ul>

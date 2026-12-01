@@ -177,6 +177,8 @@ Users can manage budgets and goals and trace actual spending to relevant expense
 
 ## 9. Dashboard and financial reports
 
+**Status** Implemented. Reports use dated closing balances and the same financial position and budget calculations as the dashboard. See the README for verification commands.
+
 **Objective**  
 Present one consistent view of the user's financial position, activity, and budget performance.
 

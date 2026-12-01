@@ -1,6 +1,5 @@
-import { SectionPlaceholder } from "@/components/shared/section-placeholder";
-import { workspaceRoutes } from "@/lib/workspace-routes";
+import { Dashboard } from "@/features/reporting/dashboard";
 
 export default function HomePage() {
-  return <SectionPlaceholder title={workspaceRoutes.home.label} />;
+  return <Dashboard />;
 }

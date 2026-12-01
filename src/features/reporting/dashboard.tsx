@@ -1,0 +1,71 @@
+import Link from "next/link";
+import { BudgetUsageSummary } from "@/features/budget/usage";
+import { budgetHref } from "@/features/budget/model";
+import { DateValue, Heading, LoadError, Money, panel, secondary, TransactionList } from "@/features/core/presentation";
+import { loadDashboard } from "./data";
+import { reportHref, reportsPath } from "./model";
+import { PositionSummary } from "./position";
+
+export async function Dashboard() {
+  const data = await loadDashboard();
+  const categoryLimits = data?.status === "ready"
+    ? data.budget.categories.filter((category) => category.limit_baisa !== null) : [];
+  return (
+    <>
+      <Heading title="الرئيسية" action={{ title: "إضافة معاملة", href: "/transactions/new", create: true }} />
+      {!data ? <LoadError href="/" /> : data.status === "unavailable" ? (
+        <p className={panel + " p-4 text-muted"}>
+          تبدأ مساحة العمل في <DateValue date={data.opening_date} />. تظهر الأرصدة والنشاط من تاريخ الافتتاح.
+        </p>
+      ) : (
+        <div className="space-y-7">
+          <PositionSummary position={data.position} date={data.today} />
+          <section aria-labelledby="monthly-activity">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="monthly-activity" className="text-xl font-semibold">نشاط الشهر</h2>
+              <p className="text-sm text-muted"><DateValue date={data.month_start} /> إلى <DateValue date={data.today} /></p>
+            </div>
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1fr)]">
+              <div className={panel + " p-4 sm:p-5"}>
+                <dl className="flex flex-wrap gap-x-6 gap-y-3">
+                  <div>
+                    <dt className="text-sm text-muted">الدخل</dt>
+                    <dd className="mt-1 text-lg font-semibold text-success"><Money baisa={data.income_baisa} /></dd>
+                  </div>
+                  <div>
+                    <dt className="text-sm text-muted">المصروفات</dt>
+                    <dd className="mt-1 text-lg font-semibold text-danger"><Money baisa={data.budget.overall.spent_baisa} /></dd>
+                  </div>
+                </dl>
+                <Link className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline"
+                  href={reportHref({ view: "activity", from: data.month_start, through: data.today })}>تفاصيل الدخل والمصروفات</Link>
+              </div>
+              <div className={panel + " p-4 sm:p-5"}>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3">
+                  <h3 className="font-semibold">الميزانية الشهرية</h3>
+                  <Link className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline"
+                    href={data.budget.overall.limit_baisa === null && categoryLimits.length === 0 ? budgetHref(data.month_start.slice(0, 7), { edit: "overall" })
+                      : reportHref({ view: "budget", month: data.month_start.slice(0, 7) })}>
+                    {data.budget.overall.limit_baisa === null && categoryLimits.length === 0 ? "تعيين الحد" : "عرض الأداء"}
+                  </Link>
+                </div>
+                <BudgetUsageSummary value={data.budget.overall} title="الإنفاق الإجمالي" />
+                {data.budget.overall.limit_baisa === null && categoryLimits.length > 0 &&
+                  <p className="mt-2 text-sm text-muted">حدود التصنيفات متاحة في تقرير أداء الميزانية.</p>}
+              </div>
+            </div>
+          </section>
+          <section aria-labelledby="recent-transactions">
+            <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 id="recent-transactions" className="text-xl font-semibold">أحدث المعاملات</h2>
+              <Link className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline" href="/transactions">كل المعاملات</Link>
+            </header>
+            {data.recent.length ? <TransactionList rows={data.recent} today={data.today} /> :
+              <p className={panel + " p-4 text-sm text-muted"}>لا توجد معاملات مسجّلة حتى اليوم.</p>}
+          </section>
+          <Link className={secondary} href={reportsPath}>عرض التقارير المالية</Link>
+        </div>
+      )}
+    </>
+  );
+}

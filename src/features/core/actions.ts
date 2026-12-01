@@ -110,6 +110,8 @@ export function financialWriteError(error: { code: string; details: string | nul
 }
 
 export function revalidateCoreActivity() {
+  revalidatePath("/");
+  revalidatePath("/more/reports");
   revalidatePath("/accounts");
   revalidatePath("/accounts/[id]", "page");
   revalidatePath("/transactions");

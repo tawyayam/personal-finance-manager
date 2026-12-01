@@ -13,7 +13,7 @@ export function Money({ baisa, prefix }: { baisa: string; prefix?: "+" | "-" }) 
 }
 
 export function DateValue({ date }: { date: string }) {
-  return <bdi dir="ltr" className="tabular-nums">{date}</bdi>;
+  return <bdi dir="ltr" className="whitespace-nowrap tabular-nums">{date}</bdi>;
 }
 
 export function AmountProgress({ amount, target, label, tone = "success" }: {

@@ -40,5 +40,7 @@ export async function saveBudgetLimit(subject: string, month: string, category: 
   if (failure) return failure;
   if (error || data !== month + "-01") return { message: "تعذّر تأكيد الحفظ. حاول مرة أخرى." };
   revalidatePath(budgetsPath);
+  revalidatePath("/");
+  revalidatePath("/more/reports");
   return { id: data };
 }

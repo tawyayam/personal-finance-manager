@@ -91,3 +91,11 @@ Open **المزيد → الادخار والمخصصات** to create goals, all
 `get_budget_workspace()` and `save_budget_limit()` read and adjust budgets. `get_savings_workspace()`, `save_savings_goal()`, and `save_savings_movement()` manage goals and ledger movements. These RPCs use the caller’s Google session and owner-scoped RLS. Savings writes use the workspace lock and check affected dates. Corrections that reduce eligible cash revalidate later allocations, while new expenses can reduce availability to zero with reserves intact.
 
 Run the [budget and savings SQL suite](supabase/tests/budgets_and_savings.sql) as the migration role. It rolls back its fixtures. Run [concurrency checks](supabase/tests/budget_savings_concurrency.mjs) with three independent connections to a disposable migrated PostgreSQL database.
+
+## Dashboard and financial reports
+
+Open **الرئيسية** for the five financial metrics, month-to-date income and expenses, budget usage, and five recent effective transactions. Open **المزيد → التقارير** for the dated financial position and its account, obligation, and savings balances, ordinary income and expense breakdowns, monthly comparisons, account history, and budget performance.
+
+`get_dashboard()` and `get_financial_report()` are read-only RPCs that use the caller's Google session and owner-scoped RLS. The dashboard and reports share the existing closing balances, financial position, and monthly budget calculations. Reports use inclusive Gregorian dates and end-of-day balances through today in Muscat. Opening positions affect balances from their applicable start date. Only effective, non-voided ordinary income and expenses contribute to period activity. The budget report uses the currently saved limits for each selected month. Reporting amounts are exact baisa strings.
+
+Run the [reporting SQL suite](supabase/tests/dashboard_and_reports.sql) as the migration role against a migrated database. It exercises the worked example, historical corrections, budget parity, range boundaries, and user isolation, and rolls back its fixtures.
