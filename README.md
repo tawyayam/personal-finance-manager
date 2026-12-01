@@ -17,11 +17,12 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ```sh
 pnpm lint
+pnpm exec tsc --noEmit
 pnpm build
 pnpm start
 ```
 
-The build checks TypeScript. `pnpm start` serves the production build. For an auth smoke check, open the workspace while signed out, sign in with Google, reload a workspace page, then sign out from **المزيد**. Try the workspace URL again after signing out.
+The build checks TypeScript. `pnpm start` serves the production build. For an auth smoke check, open the workspace while signed out and sign in with Google. A new workspace opens setup. Sign out from the setup header or **المزيد**, then try the workspace URL again.
 
 ## Environment variables
 
@@ -46,3 +47,19 @@ The app uses a server-side PKCE callback. After exchanging the code, it calls `e
 The [profile isolation test](supabase/tests/profile_isolation.sql) runs as the migration role in a SQL runner. It simulates authenticated and anonymous database roles and rolls back its fixtures.
 
 See the [Supabase Google setup guide](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) and [redirect URL guide](https://supabase.com/docs/guides/auth/redirect-urls).
+
+## Opening setup
+
+Apply the Supabase migrations in order. The app reads setup status through `get_workspace_setup()` and saves the opening position through `finalize_workspace_setup()`. Keep `finance_private` out of the Data API exposed schemas. A profile with a saved opening date shows the saved review at `/setup`.
+
+Run the form and calculation tests with `node --test --test-isolation=none tests/opening-setup.test.mjs`. Run the [opening setup SQL test](supabase/tests/opening_setup.sql) as the migration role. It rolls back its fixtures. The [concurrency test](supabase/tests/opening_setup_concurrency.mjs) takes three independent PostgreSQL clients connected to a disposable database with the migrations applied.
+
+## Core accounts and transactions
+
+Open Accounts to see balances derived from the saved opening amounts and effective movements through today in Muscat. The account detail shows its opening balance and dated transaction history. Transactions supports income, expenses, and internal transfers. An inactive account and an archived category still appear in the history that references them.
+
+The app reads these pages through `get_core_workspace()` and uses `save_core_account()`, `save_core_category()`, and `save_core_transaction()` for writes. The RPCs use the caller's Google-authenticated session and RLS. Keep the base tables in the unexposed `finance_private` schema.
+
+Each write locks the workspace and checks its version. A create retry with the same transaction ID and payload returns the saved record. Transaction edits and voids preserve the prior values in `transaction_revisions` and revalidate closing balances through every affected date. An account opening correction changes the baseline and preserves transaction rows. Changing the workspace's opening totals also rechecks the initial savings limit against its opening liabilities. Amounts are returned as baisa strings.
+
+Run the [core transactions SQL test](supabase/tests/core_transactions.sql) as the migration role. It uses two authenticated test workspaces and an anonymous role and rolls back its fixtures. The [concurrent debit test](supabase/tests/core_transactions_concurrency.mjs) uses three independent PostgreSQL connections to a disposable database with the migrations applied.

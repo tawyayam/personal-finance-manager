@@ -60,7 +60,9 @@ begin
   end;
   begin
     update finance_private.profiles set opening_date = current_date where user_id = user_b;
-    raise exception 'Cross-owner update unexpectedly succeeded';
+    if found then
+      raise exception 'Cross-owner update unexpectedly succeeded';
+    end if;
   exception when insufficient_privilege then null;
   end;
 

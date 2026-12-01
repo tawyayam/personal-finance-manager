@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { SectionPlaceholder } from "@/components/shared/section-placeholder";
+import { TransactionsScreen } from "@/features/core/transaction-screens";
 import { workspaceRoutes } from "@/lib/workspace-routes";
 
 export const metadata: Metadata = { title: workspaceRoutes.transactions.label };
 
-export default function TransactionsPage() {
-  return <SectionPlaceholder title={workspaceRoutes.transactions.label} />;
+export default async function TransactionsPage({ searchParams }: PageProps<"/transactions">) {
+  return <TransactionsScreen query={await searchParams} />;
 }

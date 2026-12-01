@@ -80,6 +80,8 @@ Two Google users can sign in independently, retain sessions, and sign out. Anony
 
 ## 4. Initial setup and opening balances
 
+**Status** Implemented. Supabase migrations are applied, and the opening position, isolation, and retry checks have passed.
+
 **Objective**  
 Capture a complete starting position as of the workspace opening date chosen during setup.
 
@@ -97,6 +99,8 @@ Milestones 2 and 3, including the approved rules for reconciling historical entr
 Two users can choose different opening dates and review all opening record types without importing historical transactions. Each workspace's starting balances and obligations match a worked example as of its chosen date. Opening records leave current-period income, expenses, and loan activity unchanged. Retrying setup creates no duplicate defaults or opening records.
 
 ## 5. Core accounts and transactions
+
+**Status** Implemented. The Supabase migration is applied. End-of-day balances, opening-balance corrections, concurrent debits, and workspace isolation passed verification.
 
 **Objective**  
 Support daily recordkeeping and reliable correction of the resulting financial records.

@@ -2,6 +2,7 @@ import { Wallet } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { WorkspaceNavigation } from "@/components/shared/workspace-navigation";
+import { getSetupStatus } from "@/features/setup/queries";
 import { createRequestAuthClient, getAuthConfig, hasGoogleSession } from "@/lib/supabase/server";
 import { appName, workspaceRoutes } from "@/lib/workspace-routes";
 
@@ -11,6 +12,8 @@ export default async function WorkspaceLayout({ children }: LayoutProps<"/">) {
 
   const supabase = await createRequestAuthClient(config);
   if (!(await hasGoogleSession(supabase))) redirect("/login");
+  const setup = await getSetupStatus(supabase);
+  if (!setup?.opening_date) redirect("/setup");
 
   return (
     <div className="flex min-h-svh flex-col lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">

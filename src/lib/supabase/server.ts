@@ -65,14 +65,19 @@ export async function createRequestAuthClient(config: AuthConfig, writable = fal
   });
 }
 
-export async function hasGoogleSession(client: ReturnType<typeof createAuthClient>) {
+export async function getGoogleSessionUser(client: ReturnType<typeof createAuthClient>) {
   const { data, error } = await client.auth.getClaims();
   const claims = data?.claims;
 
-  return !error
+  const isGoogleSession = !error
     && typeof claims?.sub === "string"
     && claims.role === "authenticated"
     && claims.is_anonymous === false
     && claims.app_metadata?.provider === "google"
     && claims.amr?.some((entry) => typeof entry === "object" && entry?.method === "oauth") === true;
+  return isGoogleSession ? claims.sub : null;
+}
+
+export async function hasGoogleSession(client: ReturnType<typeof createAuthClient>) {
+  return (await getGoogleSessionUser(client)) !== null;
 }

@@ -29,6 +29,15 @@ export async function proxy(request: NextRequest) {
     }
   }
 
+  const path = request.nextUrl.pathname;
+  const hasFinancialForm = path === "/setup" || path === "/more/categories"
+    || /^\/(?:accounts|transactions)(?:\/|$)/.test(path);
+  // Financial actions verify the session and can tell an expired form to sign in again.
+  if (hasFinancialForm && request.method === "POST" && request.headers.has("next-action")) {
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
+
   const login = NextResponse.redirect(new URL("/login", authConfig?.appUrl ?? request.url));
   for (const cookie of response.cookies.getAll()) {
     login.cookies.set(cookie);
@@ -38,5 +47,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/accounts/:path*", "/transactions/:path*", "/more/:path*"],
+  matcher: ["/", "/setup", "/accounts/:path*", "/transactions/:path*", "/more/:path*"],
 };
