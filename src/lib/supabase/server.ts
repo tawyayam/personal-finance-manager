@@ -65,7 +65,7 @@ export async function createRequestAuthClient(config: AuthConfig, writable = fal
   });
 }
 
-export async function getGoogleSessionUser(client: ReturnType<typeof createAuthClient>) {
+async function getGoogleSessionClaims(client: ReturnType<typeof createAuthClient>) {
   const { data, error } = await client.auth.getClaims();
   const claims = data?.claims;
 
@@ -75,9 +75,35 @@ export async function getGoogleSessionUser(client: ReturnType<typeof createAuthC
     && claims.is_anonymous === false
     && claims.app_metadata?.provider === "google"
     && claims.amr?.some((entry) => typeof entry === "object" && entry?.method === "oauth") === true;
-  return isGoogleSession ? claims.sub : null;
+  return isGoogleSession ? claims : null;
+}
+
+export async function getGoogleSessionUser(client: ReturnType<typeof createAuthClient>) {
+  return (await getGoogleSessionClaims(client))?.sub ?? null;
 }
 
 export async function hasGoogleSession(client: ReturnType<typeof createAuthClient>) {
   return (await getGoogleSessionUser(client)) !== null;
+}
+
+function googleAvatarUrl(value: unknown) {
+  if (typeof value !== "string") return null;
+
+  const url = URL.parse(value);
+  if (url?.protocol === "https:" && /^lh\d+\.googleusercontent\.com$/.test(url.host)
+    && !url.username && !url.password) {
+    return url.href;
+  }
+  return null;
+}
+
+export async function getGoogleAccountIdentity(client: ReturnType<typeof createAuthClient>) {
+  const claims = await getGoogleSessionClaims(client);
+  if (!claims) return null;
+
+  return {
+    email: typeof claims.email === "string" ? claims.email.trim() || null : null,
+    avatarUrl: googleAvatarUrl(claims.user_metadata?.avatar_url)
+      ?? googleAvatarUrl(claims.user_metadata?.picture),
+  };
 }
