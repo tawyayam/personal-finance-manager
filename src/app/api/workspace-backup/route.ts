@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
-  backupBucket, backupFileName, backupMaxBytes, backupPreviewSchema, backupSchema, restoreResultSchema,
+  backupBucket, backupExportFileName, backupFileName, backupMaxBytes, backupMaxMiB,
+  backupPreviewSchema, backupSchema, restoreResultSchema,
 } from "@/features/backup/model";
 import { workspaceVersionSchema } from "@/features/setup/model";
 import { createRequestAuthClient, getAuthConfig, getGoogleSessionUser } from "@/lib/supabase/server";
@@ -68,7 +69,15 @@ export async function GET() {
   const parsed = backupSchema.safeParse(data);
   if (!parsed.success) return problem("تعذّر إنشاء نسخة صالحة من بيانات مساحة العمل.", 502);
 
-  const bytes = new TextEncoder().encode(JSON.stringify(parsed.data));
+  const json = JSON.stringify(parsed.data);
+  if (Buffer.byteLength(json, "utf8") > backupMaxBytes) {
+    return problem(
+      `يتجاوز حجم النسخة حدّ الاستعادة المدعوم (${backupMaxMiB} ميبيبايت). لم يُنزّل أي ملف. تواصل مع مسؤول التطبيق للمساعدة.`,
+      413,
+    );
+  }
+
+  const bytes = new TextEncoder().encode(json);
   let offset = 0;
   const stream = new ReadableStream<Uint8Array>({
     pull(controller) {
@@ -82,7 +91,7 @@ export async function GET() {
     headers: {
       ...headers,
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="personal-finance-backup-v1.json"',
+      "Content-Disposition": `attachment; filename="${backupExportFileName}"`,
       "X-Content-Type-Options": "nosniff",
     },
   });

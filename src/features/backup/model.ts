@@ -4,7 +4,9 @@ import { accountTypeSchema, gregorianDateSchema, workspaceVersionSchema } from "
 
 export const backupBucket = "workspace-restore";
 export const backupFileName = "restore.json";
-export const backupMaxBytes = 16 * 1024 * 1024;
+export const backupExportFileName = "personal-finance-backup-v1.json";
+export const backupMaxMiB = 16;
+export const backupMaxBytes = backupMaxMiB * 1024 * 1024;
 
 const id = z.guid().regex(/^[0-9a-f-]+$/);
 const text = z.string().refine((value) => !value.includes("\0"));

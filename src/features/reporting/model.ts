@@ -11,6 +11,7 @@ export const reportLabels = {
   budget: "أداء الميزانية",
 } as const;
 const reportView = z.enum(["position", "activity", "accounts", "budget"]);
+export const reportViewSchema = reportView.default("position");
 export type ReportView = z.infer<typeof reportView>;
 const id = z.guid();
 const baisa = z.string().regex(/^\d+$/);
@@ -21,7 +22,7 @@ const optionalId = z.union([id, z.literal("")]).optional();
 export const maxReportPage = 42_949_673;
 
 export const reportFilters = z.object({
-  view: reportView.default("position"),
+  view: reportViewSchema,
   asOf: optionalDate,
   from: optionalDate,
   through: optionalDate,

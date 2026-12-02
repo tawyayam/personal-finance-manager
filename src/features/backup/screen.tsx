@@ -3,7 +3,10 @@
 import { Download, Upload } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { DateValue, Heading, panel, primary, secondary } from "@/features/core/presentation";
-import { backupCollectionNames, backupMaxBytes, backupPreviewSchema, restoreResultSchema, type BackupPreview } from "./model";
+import {
+  backupCollectionNames, backupExportFileName, backupMaxBytes, backupMaxMiB, backupPreviewSchema,
+  restoreResultSchema, type BackupPreview,
+} from "./model";
 
 const endpoint = "/api/workspace-backup";
 const labels: Record<(typeof backupCollectionNames)[number], string> = {
@@ -12,16 +15,17 @@ const labels: Record<(typeof backupCollectionNames)[number], string> = {
   budget_category_limits: "حدود التصنيفات", transaction_revisions: "سجل التعديلات",
 };
 
+function backupErrorMessage(result: unknown, fallback: string) {
+  return result && typeof result === "object" && "message" in result && typeof result.message === "string"
+    ? result.message : fallback;
+}
+
 async function requestBackup(input: object): Promise<unknown> {
   const response = await fetch(endpoint, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
   });
   const result: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message = result && typeof result === "object" && "message" in result && typeof result.message === "string"
-      ? result.message : "تعذّر الاتصال. حاول مرة أخرى.";
-    throw new Error(message);
-  }
+  if (!response.ok) throw new Error(backupErrorMessage(result, "تعذّر الاتصال. حاول مرة أخرى."));
   return result;
 }
 
@@ -81,8 +85,35 @@ export function BackupScreen({ canExport }: { canExport: boolean }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [ready, setReady] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
+
+  async function downloadBackup() {
+    const fallback = "تعذّر تنزيل النسخة الاحتياطية. حاول مرة أخرى.";
+    setExportError("");
+    setExporting(true);
+    try {
+      const response = await fetch(endpoint, { cache: "no-store" });
+      if (!response.ok) {
+        setExportError(backupErrorMessage(await response.json().catch(() => null), fallback));
+        return;
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = backupExportFileName;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      setExportError(fallback);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   function changeFile(next?: File) {
     setFile(next);
@@ -102,7 +133,7 @@ export function BackupScreen({ canExport }: { canExport: boolean }) {
       return;
     }
     if (file.size > backupMaxBytes) {
-      setError("حجم الملف أكبر من الحد المدعوم (16 ميبيبايت).");
+      setError(`حجم الملف أكبر من الحد المدعوم (${backupMaxMiB} ميبيبايت).`);
       return;
     }
     setBusy(true);
@@ -163,9 +194,11 @@ export function BackupScreen({ canExport }: { canExport: boolean }) {
         <section aria-labelledby="backup-export" className={panel + " mb-4 space-y-3 p-4 sm:p-6"}>
           <h2 id="backup-export" className="text-lg font-semibold">تصدير البيانات</h2>
           <p className="text-sm text-muted">نزّل نسخة JSON كاملة من بيانات مساحة العمل واحفظها في مكان آمن.</p>
-          <a href={endpoint} download className={secondary}>
+          <button type="button" onClick={downloadBackup} disabled={exporting} className={secondary}>
             <Download aria-hidden="true" className="size-4" /> تنزيل نسخة احتياطية
-          </a>
+          </button>
+          {exporting && <p role="status" className="text-sm text-muted">جارٍ تجهيز النسخة الاحتياطية…</p>}
+          {exportError && <p role="alert" className="text-sm text-danger">{exportError}</p>}
         </section>
       )}
       <section aria-labelledby="backup-restore" className={panel + " space-y-4 p-4 sm:p-6"}>

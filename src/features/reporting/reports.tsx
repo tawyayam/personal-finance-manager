@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { budgetHref } from "@/features/budget/model";
 import { BudgetUsageSummary } from "@/features/budget/usage";
-import { DateValue, Heading, inputStyle, LoadError, Money, panel, secondary, Status } from "@/features/core/presentation";
+import { DateValue, Heading, inputStyle, LoadError, Money, panel, primary, secondary, Status } from "@/features/core/presentation";
 import { loadReport } from "./data";
 import { ActivityReport } from "./activity";
-import { maxReportPage, reportFilters, reportHref, reportLabels, reportsPath, type ReadyReport, type Report, type ReportFilters, type ReportView } from "./model";
+import { maxReportPage, reportFilters, reportHref, reportLabels, reportsPath, reportViewSchema, type ReadyReport, type Report, type ReportFilters, type ReportView } from "./model";
 import { PositionSummary } from "./position";
 
 const subsectionLink = "inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline";
 
 export async function Reports({ query }: { query: Record<string, string | string[] | undefined> }) {
   const parsed = reportFilters.safeParse(query);
-  const view = parsed.success ? parsed.data.view : undefined;
+  const view = reportViewSchema.safeParse(query.view).data;
 
   return (
     <>
@@ -19,7 +19,7 @@ export async function Reports({ query }: { query: Record<string, string | string
       <nav aria-label="أنواع التقارير" className="mb-5 flex flex-wrap gap-2">
         {Object.entries(reportLabels).map(([key, label]) => (
           <Link key={key} href={reportHref({ view: key as ReportView })} aria-current={key === view ? "page" : undefined}
-            className={secondary + (key === view ? " border-accent bg-accent-surface" : "")}>{label}</Link>
+            className={key === view ? primary : secondary}>{label}</Link>
         ))}
       </nav>
       {parsed.success ? <SelectedReport filters={parsed.data} /> :
