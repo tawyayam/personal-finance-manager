@@ -107,3 +107,32 @@ Open **المعاملات** to combine description, Gregorian date or date range
 On a transaction detail, **سجل التعديلات** displays the values saved before each edit or void. Linked names are identified as current labels. `search_transactions()` and `get_transaction_history()` are read-only Google-session RPCs. They use the current ledger and existing revision snapshots under owner-scoped RLS and carry baisa as decimal strings.
 
 Run the [transaction search and revision-history SQL suite](supabase/tests/transaction_search_and_revision_history.sql) as the migration role. It rolls back its fixtures and covers filter combinations, exact amounts, pagination, revision integrity, financial reconciliation, and user isolation.
+
+## Data export and restore
+
+Open **المزيد → البيانات** to download the workspace as JSON or validate and preview a replacement. **إعداد مساحة العمل → استعادة نسخة احتياطية** also supports recovery before setup is finalized. The preview compares the old and incoming opening dates and record counts. Confirming replaces the current financial data and revision history in one transaction. Keep downloaded backups private.
+
+### JSON format v1
+
+The root contains `format_version: 1`, `opening_date`, and these eight required collections. Empty collections are represented by arrays.
+
+| Collection | Identity and retained data |
+| --- | --- |
+| `financial_accounts` | Stable UUID, name and type, opening date and balance, creation time, and deactivation date |
+| `categories` | Stable UUID, name, income or expense kind, and archive status |
+| `obligations` | Stable UUID, kind, counterparty, opening and original terms, dates, notes, and entrusted account link |
+| `savings_goals` | Stable UUID, goal details, opening reservation, nullable start date, and archive status |
+| `budgets` | Month key and nullable overall limit |
+| `budget_category_limits` | Month and category keys and the category limit |
+| `financial_transactions` | Stable UUID, kind, exact amount, effective date, linked records, text, and void timestamp |
+| `transaction_revisions` | Stable UUID and transaction link, action, change timestamp, and the saved before-image |
+
+Baisa fields are decimal integer strings, calendar dates are Gregorian `YYYY-MM-DD`, and timestamps carry an offset. The file excludes owner IDs, credentials, workspace version, and derived totals. A null savings start date preserves an opening reservation. The importer rejects unknown versions. Future format support requires an explicit converter and a round-trip test for each supported version.
+
+### Transport and permissions
+
+The export uses a streaming download response. The browser uploads a restore file directly to a signed path in the private Supabase Storage bucket `workspace-restore`, so the file body avoids the Vercel request limit. Restore accepts JSON files up to **16 MiB**. Each user has one staging slot. The application removes it on cancellation, after a confirmed success, or when initiating another upload. A closed tab can leave one private staged file until the next upload. Preview and confirmation verify the uploaded bytes before calling the database. The preview and restore RPCs have a 45-second statement budget for large backups.
+
+`export_workspace_backup()`, `preview_workspace_backup()`, and `restore_workspace_backup()` use the caller’s Google session. The private restore worker runs as `finance_restore_writer`, a non-login role subject to owner RLS. It has the extra deletes and inserts needed for replacement. The finance tables stay outside the Data API. The worker locks the same profile row used by ordinary writes, revalidates the file, and commits replacement and version together. If the complete backup already matches the workspace, the original confirmation can be retried without another write. Other stale confirmations require a fresh preview.
+
+Run the [backup acceptance SQL suite](supabase/tests/data_export_and_restore.sql) as the migration role against a disposable migrated database. It rolls back the fixtures and the injected failure trigger. The [backup concurrency suite](supabase/tests/data_export_and_restore_concurrency.mjs) takes three independent PostgreSQL connections to the disposable database.

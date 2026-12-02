@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Wallet } from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signOut } from "@/app/auth/actions";
 import { finalizeSetup } from "@/features/setup/actions";
@@ -40,7 +41,12 @@ export default async function SetupPage() {
         </form>
       </header>
       {saved ? <SetupComplete saved={saved} /> : status && !status.opening_date ? (
-        <SetupForm version={status.data_version} saveAction={saveAction} />
+        <>
+          <Link href="/setup/restore" className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-4 hover:underline">
+            استعادة نسخة احتياطية
+          </Link>
+          <SetupForm version={status.data_version} saveAction={saveAction} />
+        </>
       ) : (
         <section className="mt-8 max-w-xl rounded-lg border border-divider bg-surface p-6">
           <h1 className="text-xl font-semibold">تعذّر تحميل إعداد مساحة العمل</h1>

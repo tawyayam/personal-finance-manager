@@ -214,6 +214,8 @@ Each PRD filter works alone and in combination, with results limited to the sign
 
 ## 11. Data export and restore
 
+**Status** Implemented. The Supabase migrations are applied. Full-replacement round trips, rollback, retry and workspace isolation passed verification. The private upload path supports complete backup files above the application host's default request limit.
+
 **Objective**  
 Let users take a complete JSON export and restore valid financial data safely.
 
