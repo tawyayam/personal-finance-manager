@@ -1,15 +1,13 @@
 import Link from "next/link";
 import { BudgetUsageSummary } from "@/features/budget/usage";
 import { budgetHref } from "@/features/budget/model";
-import type { Account } from "@/features/core/model";
 import { DateValue, Heading, LoadError, Money, panel, secondary, TransactionList } from "@/features/core/presentation";
-import { loadCoreWorkspace } from "@/features/core/queries";
 import { loadDashboard } from "./data";
-import { reportHref, reportsPath } from "./model";
+import { reportHref, reportsPath, type AccountBalanceRow } from "./model";
 import { PositionSummary } from "./position";
 
 export async function Dashboard() {
-  const [data, accounts] = await Promise.all([loadDashboard(), loadCoreWorkspace("accounts")]);
+  const data = await loadDashboard();
   const categoryLimits = data?.status === "ready"
     ? data.budget.categories.filter((category) => category.limit_baisa !== null) : [];
   return (
@@ -22,7 +20,7 @@ export async function Dashboard() {
       ) : (
         <div className="space-y-7">
           <PositionSummary position={data.position} date={data.today} />
-          <ActiveAccountBalances accounts={accounts?.workspace.accounts ?? null} />
+          <ActiveAccountBalances accounts={data.active_accounts} />
           <section aria-labelledby="monthly-activity">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="monthly-activity" className="text-xl font-semibold">نشاط الشهر</h2>
@@ -73,34 +71,31 @@ export async function Dashboard() {
   );
 }
 
-function ActiveAccountBalances({ accounts }: { accounts: Account[] | null }) {
-  const active = accounts?.filter((account) => account.deactivated_on === null);
-  const total = active?.reduce((sum, account) => sum + BigInt(account.current_baisa), BigInt(0)).toString() ?? "0";
+function ActiveAccountBalances({ accounts }: { accounts: AccountBalanceRow[] }) {
+  const total = accounts.reduce((sum, account) => sum + BigInt(account.current_baisa), BigInt(0)).toString();
 
   return (
     <section aria-labelledby="active-account-balances">
       <h2 id="active-account-balances" className="mb-3 text-xl font-semibold">أرصدة حساباتي</h2>
-      {!active ? <LoadError href="/" /> : (
-        <div className={panel}>
-          {active.length === 0 && <p className="px-4 py-3 text-sm text-muted sm:px-5">لا توجد حسابات نشطة.</p>}
-          <dl className="divide-y divide-divider">
-            {active.map((account) => (
-              <div key={account.id} className="flex flex-wrap items-center justify-between gap-x-4 px-4 py-2 sm:px-5">
-                <dt className="min-w-0 wrap-anywhere">
-                  <Link className="inline-flex min-h-11 items-center font-medium text-accent hover:underline" href={"/accounts/" + account.id}>
-                    <bdi>{account.name}</bdi>
-                  </Link>
-                </dt>
-                <dd className="font-medium"><Money baisa={account.current_baisa} /></dd>
-              </div>
-            ))}
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 rounded-b-lg border-t border-divider bg-surface-subtle px-4 py-3 font-semibold sm:px-5">
-              <dt>إجمالي أرصدة الحسابات النشطة</dt>
-              <dd><Money baisa={total} /></dd>
+      <div className={panel}>
+        {accounts.length === 0 && <p className="px-4 py-3 text-sm text-muted sm:px-5">لا توجد حسابات نشطة.</p>}
+        <dl className="divide-y divide-divider">
+          {accounts.map((account) => (
+            <div key={account.id} className="flex flex-wrap items-center justify-between gap-x-4 px-4 py-2 sm:px-5">
+              <dt className="min-w-0 wrap-anywhere">
+                <Link className="inline-flex min-h-11 items-center font-medium text-accent hover:underline" href={"/accounts/" + account.id}>
+                  <bdi>{account.name}</bdi>
+                </Link>
+              </dt>
+              <dd className="font-medium"><Money baisa={account.current_baisa} /></dd>
             </div>
-          </dl>
-        </div>
-      )}
+          ))}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 rounded-b-lg border-t border-divider bg-surface-subtle px-4 py-3 font-semibold sm:px-5">
+            <dt>إجمالي أرصدة الحسابات النشطة</dt>
+            <dd><Money baisa={total} /></dd>
+          </div>
+        </dl>
+      </div>
     </section>
   );
 }

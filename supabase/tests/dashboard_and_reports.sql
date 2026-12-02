@@ -55,6 +55,8 @@ declare
   activity_day date := last_month + 5;
   account_a uuid;
   account_b uuid;
+  second_muscat uuid;
+  second_nizwa uuid;
   category_a uuid;
   category_b uuid;
   income_category uuid;
@@ -232,6 +234,12 @@ begin
     'account_type','bank','opening_date',this_month,'amount_baisa','9007199254740993'),pg_temp.report_version());
   result := public.get_financial_report('accounts',this_month,today,exact_account);
   perform pg_temp.report_assert(result #> '{balances,0,amount_baisa}','"9007199254740993"','RPC retains baisa beyond JS safe integer');
+  dashboard := public.get_dashboard();
+  perform pg_temp.report_assert(
+    (select a.item -> 'current_baisa' from jsonb_array_elements(dashboard -> 'active_accounts') a(item)
+     where a.item ->> 'id' = exact_account::text),
+    public.get_core_workspace('account',exact_account) #> '{accounts,0,current_baisa}',
+    'Dashboard active account retains exact Accounts balance');
   if (public.get_financial_report('position',through_on=>last_month) -> 'accounts') @>
     jsonb_build_array(jsonb_build_object('id',exact_account)) then raise exception 'Account included before opening'; end if;
 
@@ -281,6 +289,16 @@ begin
     raise exception 'Foreign category accepted';
   exception when sqlstate 'PT404' then null;
   end;
+
+  select a.id into strict second_muscat from finance_private.financial_accounts a where a.name = 'Bank Muscat';
+  select a.id into strict second_nizwa from finance_private.financial_accounts a where a.name = 'Bank Nizwa';
+  perform public.save_core_account('deactivate',second_muscat,'{}',pg_temp.report_version());
+  perform pg_temp.report_assert(
+    public.get_dashboard() -> 'active_accounts',
+    jsonb_build_array(jsonb_build_object('id',second_nizwa,'name','Bank Nizwa','current_baisa','0')),
+    'Dashboard returns only the current owner’s active accounts');
+  perform public.save_core_account('deactivate',second_nizwa,'{}',pg_temp.report_version());
+  perform pg_temp.report_assert(public.get_dashboard() -> 'active_accounts','[]','No active accounts yields an empty array');
 
   perform set_config('request.jwt.claims',
     (claims || jsonb_build_object('sub',current_setting('report_test.later')::uuid))::text, true);

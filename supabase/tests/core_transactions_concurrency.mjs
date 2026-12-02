@@ -13,6 +13,7 @@ export async function verifyCoreTransactionConcurrency(admin, first, second) {
   const expenseId = randomUUID();
   const secondExpenseId = randomUUID();
   let competing;
+  let pendingDashboard;
   try {
     await admin.query("insert into finance_private.profiles (user_id) values ($1)", [id]);
     async function start(client) {
@@ -43,23 +44,26 @@ export async function verifyCoreTransactionConcurrency(admin, first, second) {
       "select public.save_core_transaction('create', $1, $2::jsonb, $3)", [key, payload, version],
     );
     const { rows: [{ pid }] } = await second.query("select pg_backend_pid() as pid");
+
+    async function waitForLock(event) {
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        const { rows: [activity] } = await admin.query(
+          "select wait_event_type, wait_event from pg_stat_activity where pid = $1", [pid],
+        );
+        if (activity?.wait_event_type === "Lock" && (!event || activity.wait_event === event)) return;
+        await setTimeout(40);
+      }
+      assert.fail(event ? "Expected reader to wait on the " + event + " lock" : "Expected second debit to wait on the workspace lock");
+    }
+
     await start(first);
     await start(second);
     await debit(first, expenseId, "1");
     competing = debit(second, secondExpenseId, "1");
     competing.catch(() => {});
 
-    const deadline = Date.now() + 5000;
-    let waiting = false;
-    while (Date.now() < deadline) {
-      const { rows: [activity] } = await admin.query("select wait_event_type from pg_stat_activity where pid = $1", [pid]);
-      if (activity?.wait_event_type === "Lock") {
-        waiting = true;
-        break;
-      }
-      await setTimeout(40);
-    }
-    assert.equal(waiting, true, "The second debit must wait on the workspace lock");
+    await waitForLock();
     await first.query("commit");
     await assert.rejects(competing, { code: "PT409" });
     await second.query("rollback");
@@ -74,9 +78,34 @@ export async function verifyCoreTransactionConcurrency(admin, first, second) {
     assert.equal(ledger.data_version, "2");
     assert.deepEqual(ledger.transactions.map(({ id: transactionId }) => transactionId), [expenseId]);
     await first.query("commit");
+
+    await start(first);
+    await start(second);
+    await first.query("select pg_advisory_xact_lock($1::bigint)", [pid]);
+    await first.query("select public.save_core_transaction('create', $1, $2::jsonb, '2')", [
+      secondExpenseId, { ...payload, amount_baisa: "5000" },
+    ]);
+    // Pause the statement after it has acquired a snapshot, then commit the debit on the writer.
+    pendingDashboard = second.query(`
+      with gate as materialized (select pg_advisory_xact_lock($1::bigint))
+      select public.get_dashboard() as dashboard from gate
+    `, [pid]);
+    pendingDashboard.catch(() => {});
+    await waitForLock("advisory");
+    await first.query("commit");
+
+    const { rows: [{ dashboard: before }] } = await pendingDashboard;
+    const { rows: [{ dashboard: after }] } = await second.query("select public.get_dashboard() as dashboard");
+    for (const [dashboard, expected] of [[before, "20000"], [after, "15000"]]) {
+      assert.equal(dashboard.position.cash_baisa, expected);
+      assert.equal(dashboard.position.available_baisa, expected);
+      assert.equal(dashboard.active_accounts.find((row) => row.id === account)?.current_baisa, expected);
+    }
+    await second.query("commit");
   } finally {
     await first.query("rollback");
     if (competing) await competing.catch(() => {});
+    if (pendingDashboard) await pendingDashboard.catch(() => {});
     await second.query("rollback");
     for (const table of ["financial_transactions", "categories", "financial_accounts", "profiles"]) {
       await admin.query("delete from finance_private." + table + " where user_id = $1", [id]);

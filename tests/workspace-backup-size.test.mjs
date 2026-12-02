@@ -168,7 +168,7 @@ test("one UTF-8 byte over the limit yields an error and never creates a download
   assert.equal(exported.status, 413);
   assert.equal(exported.headers.get("Content-Disposition"), null);
   assert.equal(exported.headers.get("Cache-Control"), "private, no-store");
-  assert.match((await exported.json()).message, /16 ميبيبايت.*مسؤول التطبيق/);
+  assert.match((await exported.json()).message, /النسخة الاحتياطية لمساحة العمل.*16 ميبيبايت.*لا يمكن تصديرها.*مسؤول التطبيق/);
   assert.equal((await post({ operation: "upload", size: backupMaxBytes + 1 })).status, 400);
   stage(Buffer.from(JSON.stringify(backup)));
   assert.equal((await post({ operation: "preview", fileDigest: "a".repeat(64) })).status, 413);

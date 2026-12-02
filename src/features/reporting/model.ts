@@ -54,23 +54,25 @@ const positionSchema = z.object({
 export type Position = z.infer<typeof positionSchema>;
 
 const budgetSummary = budgetWorkspaceSchema.pick({ month_start: true, overall: true, categories: true });
+const namedRow = z.object({ id, name: z.string() });
+const accountBalanceRow = namedRow.extend({ current_baisa: baisa });
+export type AccountBalanceRow = z.infer<typeof accountBalanceRow>;
 
 export const dashboardSchema = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("ready"), today: date, month_start: date, position: positionSchema, budget: budgetSummary,
-    income_baisa: baisa, recent: z.array(transactionSchema).max(5),
+    active_accounts: z.array(accountBalanceRow), income_baisa: baisa, recent: z.array(transactionSchema).max(5),
   }),
   z.object({ status: z.literal("unavailable"), today: date, opening_date: date }),
 ]);
 
-const namedRow = z.object({ id, name: z.string() });
 const amountRow = namedRow.extend({ amount_baisa: baisa });
 const context = z.object({ today: date, opening_date: date });
 const ready = context.extend({ status: z.literal("ready") });
 const range = ready.extend({ from_on: date, through_on: date });
 const positionReport = ready.extend({
   view: z.literal("position"), as_of: date, position: positionSchema,
-  accounts: z.array(namedRow.extend({ current_baisa: baisa })),
+  accounts: z.array(accountBalanceRow),
   obligations: z.array(amountRow.extend({ kind: z.enum(["entrusted", "receivable", "payable"]) })),
   savings: z.array(amountRow),
 });

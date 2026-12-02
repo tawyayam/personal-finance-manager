@@ -72,7 +72,7 @@ export async function GET() {
   const json = JSON.stringify(parsed.data);
   if (Buffer.byteLength(json, "utf8") > backupMaxBytes) {
     return problem(
-      `يتجاوز حجم النسخة حدّ الاستعادة المدعوم (${backupMaxMiB} ميبيبايت). لم يُنزّل أي ملف. تواصل مع مسؤول التطبيق للمساعدة.`,
+      `يتجاوز حجم النسخة الاحتياطية لمساحة العمل الحدّ المدعوم (${backupMaxMiB} ميبيبايت)، لذلك لا يمكن تصديرها. تواصل مع مسؤول التطبيق للمساعدة.`,
       413,
     );
   }

@@ -62,7 +62,7 @@ The app reads these pages through `get_core_workspace()` and uses `save_core_acc
 
 Each write locks the workspace and checks its version. A create retry with the same transaction ID and payload returns the saved record. Transaction edits and voids preserve the prior values in `transaction_revisions` and revalidate closing balances through every affected date. An account opening correction changes the baseline and preserves transaction rows. Changing the workspace's opening totals also rechecks the initial savings limit against its opening liabilities. Amounts are returned as baisa strings.
 
-Run the [core transactions SQL test](supabase/tests/core_transactions.sql) as the migration role. It uses two authenticated test workspaces and an anonymous role and rolls back its fixtures. The [concurrent debit test](supabase/tests/core_transactions_concurrency.mjs) uses three independent PostgreSQL connections to a disposable database with the migrations applied.
+Run the [core transactions SQL test](supabase/tests/core_transactions.sql) as the migration role. It uses two authenticated test workspaces and an anonymous role and rolls back its fixtures. The [concurrency test](supabase/tests/core_transactions_concurrency.mjs) checks simultaneous debits and Dashboard snapshot consistency with three independent PostgreSQL connections to a disposable migrated database.
 
 ## Entrusted money
 
@@ -96,7 +96,7 @@ Run the [budget and savings SQL suite](supabase/tests/budgets_and_savings.sql) a
 
 Open **الرئيسية** for the five financial metrics, month-to-date income and expenses, budget usage, and five recent effective transactions. Open **المزيد → التقارير** for the dated financial position and its account, obligation, and savings balances, ordinary income and expense breakdowns, monthly comparisons, account history, and budget performance.
 
-`get_dashboard()` and `get_financial_report()` are read-only RPCs that use the caller's Google session and owner-scoped RLS. The dashboard and reports share the existing closing balances, financial position, and monthly budget calculations. Reports use inclusive Gregorian dates and end-of-day balances through today in Muscat. Opening positions affect balances from their applicable start date. Only effective, non-voided ordinary income and expenses contribute to period activity. The budget report uses the currently saved limits for each selected month. Reporting amounts are exact baisa strings.
+`get_dashboard()` and `get_financial_report()` are read-only RPCs that use the caller's Google session and owner-scoped RLS. The dashboard reads the Accounts balances once and returns its financial summary and active account rows in the same snapshot. The dashboard and reports share the existing closing balances, financial position, and monthly budget calculations. Reports use inclusive Gregorian dates and end-of-day balances through today in Muscat. Opening positions affect balances from their applicable start date. Only effective, non-voided ordinary income and expenses contribute to period activity. The budget report uses the currently saved limits for each selected month. Reporting amounts are exact baisa strings.
 
 Run the [reporting SQL suite](supabase/tests/dashboard_and_reports.sql) as the migration role against a migrated database. It exercises the worked example, historical corrections, budget parity, range boundaries, and user isolation, and rolls back its fixtures.
 
