@@ -6,6 +6,7 @@ import type { CoreResult } from "./actions";
 import { categoryKindSchema, coreTransactionKindSchema, coreTransactionKinds, type Account, type Category, type Transaction, type CoreTransactionKind } from "./model";
 import { accountTypes, formatBaisa, openingAccountLabel } from "@/features/setup/model";
 import { inputStyle, primary, secondary } from "./presentation";
+import { keepTransactionSearch } from "./transaction-search-model";
 
 type Option = { value: string; label: string };
 type FormValues = Record<string, string>;
@@ -204,7 +205,7 @@ export function FinancialForm({ save, confirmation, submit = "حفظ", children,
 
         dialog.current?.close();
         const href = successHref?.(result.id);
-        if (href) router.push(href);
+        if (href) router.push(keepTransactionSearch(href, window.location));
         else setNotice(successMessage);
       } catch {
         setFailure({ message: "تعذّر الاتصال للحفظ. حاول مرة أخرى، وستبقى البيانات في النموذج." });

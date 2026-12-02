@@ -153,18 +153,19 @@ export async function SavingsDetailScreen({ id, query }: {
   );
 }
 
-export async function SavingsEditScreen({ movement, version }: { movement: Transaction; version: string }) {
+export async function SavingsEditScreen({ movement, version, detailHref, editHref }: {
+  movement: Transaction; version: string; detailHref: string; editHref: string;
+}) {
   const kind = savingsKind.safeParse(movement.kind);
   if (!movement.goal_id || movement.is_voided || !kind.success) notFound();
   const result = await loadSavingsWorkspace(movement.goal_id);
-  const path = "/transactions/" + movement.id;
-  if (!result || result.workspace.data_version !== version) return <LoadError href={path + "/edit"} />;
+  if (!result || result.workspace.data_version !== version) return <LoadError href={editHref} />;
   const { subject, workspace } = result;
   const goal = workspace.goals[0];
   if (!goal) notFound();
   return (
     <>
-      <Heading title="تعديل حركة الادخار" back={{ title: "تفاصيل المعاملة", href: path }} />
+      <Heading title="تعديل حركة الادخار" back={{ title: "تفاصيل المعاملة", href: detailHref }} />
       <section className={panel + " max-w-2xl p-4 sm:p-6"}>
         <SavingsForm subject={subject} command={{ operation: "edit", goal: goal.id, transaction: movement.id,
           kind: kind.data, version }} context={{ goal, movement, openingDate: workspace.opening_date, today: workspace.today }} />

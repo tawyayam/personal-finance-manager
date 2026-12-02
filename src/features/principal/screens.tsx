@@ -159,19 +159,18 @@ export async function PrincipalDetailScreen({ direction, id, query }: {
   );
 }
 
-export async function PrincipalEditScreen({ direction, kind, movement, version }: {
-  direction: PrincipalDirection; kind: PrincipalKind; movement: Transaction; version: string;
+export async function PrincipalEditScreen({ direction, kind, movement, version, detailHref, editHref }: {
+  direction: PrincipalDirection; kind: PrincipalKind; movement: Transaction; version: string; detailHref: string; editHref: string;
 }) {
   if (!movement.obligation_id || movement.is_voided) notFound();
   const data = await loadPrincipalWorkspace(direction, movement.obligation_id);
-  const path = "/transactions/" + movement.id;
-  if (!data || data.workspace.data_version !== version) return <LoadError href={path + "/edit"} />;
+  if (!data || data.workspace.data_version !== version) return <LoadError href={editHref} />;
   const { workspace, subject } = data;
   const arrangement = workspace.arrangements[0];
   if (!arrangement) notFound();
   return (
     <>
-      <Heading title="تعديل المعاملة" back={{ title: "تفاصيل المعاملة", href: path }} />
+      <Heading title="تعديل المعاملة" back={{ title: "تفاصيل المعاملة", href: detailHref }} />
       <section className={panel + " max-w-2xl p-4 sm:p-6"}>
         <PrincipalForm subject={subject} command={{ direction, operation: "edit", arrangement: arrangement.id,
           transaction: movement.id, kind, version }}

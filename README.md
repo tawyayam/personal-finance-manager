@@ -99,3 +99,11 @@ Open **الرئيسية** for the five financial metrics, month-to-date income a
 `get_dashboard()` and `get_financial_report()` are read-only RPCs that use the caller's Google session and owner-scoped RLS. The dashboard and reports share the existing closing balances, financial position, and monthly budget calculations. Reports use inclusive Gregorian dates and end-of-day balances through today in Muscat. Opening positions affect balances from their applicable start date. Only effective, non-voided ordinary income and expenses contribute to period activity. The budget report uses the currently saved limits for each selected month. Reporting amounts are exact baisa strings.
 
 Run the [reporting SQL suite](supabase/tests/dashboard_and_reports.sql) as the migration role against a migrated database. It exercises the worked example, historical corrections, budget parity, range boundaries, and user isolation, and rolls back its fixtures.
+
+## Transaction search and revision history
+
+Open **المعاملات** to combine description, Gregorian date or date range, exact OMR amount, account, movement type, and category filters. Returning from transaction details keeps the filters and page and restores focus to the row or results heading. Corrected transactions appear once with their latest values. Voided transactions remain searchable and read-only.
+
+On a transaction detail, **سجل التعديلات** displays the values saved before each edit or void. Linked names are identified as current labels. `search_transactions()` and `get_transaction_history()` are read-only Google-session RPCs. They use the current ledger and existing revision snapshots under owner-scoped RLS and carry baisa as decimal strings.
+
+Run the [transaction search and revision-history SQL suite](supabase/tests/transaction_search_and_revision_history.sql) as the migration role. It rolls back its fixtures and covers filter combinations, exact amounts, pagination, revision integrity, financial reconciliation, and user isolation.

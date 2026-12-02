@@ -157,17 +157,18 @@ export async function EntrustedDetailScreen({ id, query }: {
   );
 }
 
-export async function EntrustedEditScreen({ movement, version }: { movement: Transaction; version: string }) {
+export async function EntrustedEditScreen({ movement, version, detailHref, editHref }: {
+  movement: Transaction; version: string; detailHref: string; editHref: string;
+}) {
   if (!movement.obligation_id || movement.is_voided || !isEntrustedKind(movement.kind)) notFound();
   const data = await loadEntrustedWorkspace(movement.obligation_id);
-  const path = "/transactions/" + movement.id;
-  if (!data || data.workspace.data_version !== version) return <LoadError href={path + "/edit"} />;
+  if (!data || data.workspace.data_version !== version) return <LoadError href={editHref} />;
   const { workspace, subject } = data;
   const arrangement = workspace.arrangements[0];
   if (!arrangement) notFound();
   return (
     <>
-      <Heading title="تعديل حركة الأمانة" back={{ title: "تفاصيل المعاملة", href: path }} />
+      <Heading title="تعديل حركة الأمانة" back={{ title: "تفاصيل المعاملة", href: detailHref }} />
       <section className={panel + " max-w-2xl p-4 sm:p-6"}>
         <EntrustedForm subject={subject} command={{ operation: "edit", kind: movement.kind, arrangement: arrangement.id,
           transaction: movement.id, version: workspace.data_version }}

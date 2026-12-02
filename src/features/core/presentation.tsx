@@ -1,5 +1,6 @@
 import { ArrowLeft, ChevronLeft, Plus } from "lucide-react";
 import Link from "next/link";
+import { transactionLocation } from "./transaction-search-model";
 import { formatBaisa } from "@/features/setup/model";
 import { transactionLabel, type Transaction } from "./model";
 
@@ -79,7 +80,9 @@ export function LoadError({ href }: { href: string }) {
   );
 }
 
-export function TransactionList({ rows, today, accountId }: { rows: Transaction[]; today: string; accountId?: string }) {
+export function TransactionList({ rows, today, accountId, listOrigin }: {
+  rows: (Transaction & { is_corrected?: boolean })[]; today: string; accountId?: string; listOrigin?: string;
+}) {
   if (rows.length === 0) return <p className={panel + " px-4 py-5 text-muted"}>لا توجد معاملات في هذه الصفحة.</p>;
 
   return (
@@ -92,7 +95,8 @@ export function TransactionList({ rows, today, accountId }: { rows: Transaction[
 
         return (
           <li key={row.id}>
-            <Link href={"/transactions/" + row.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-3.5 hover:bg-surface-hover sm:grid-cols-[7.7rem_minmax(0,1fr)_auto_auto] sm:items-center sm:px-5">
+            <Link id={listOrigin !== undefined ? "transaction-" + row.id : undefined} href={transactionLocation(row.id, listOrigin)}
+              className="grid scroll-mt-24 scroll-mb-24 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-3.5 hover:bg-surface-hover sm:grid-cols-[7.7rem_minmax(0,1fr)_auto_auto] sm:items-center sm:px-5 lg:scroll-mb-0">
               <span className="row-start-2 text-xs text-muted sm:col-start-1 sm:row-start-1 sm:text-sm"><DateValue date={row.effective_on} /></span>
               <span className="col-start-1 row-start-1 min-w-0 wrap-anywhere sm:col-start-2">
                 <span className="block font-medium"><bdi>{row.description}</bdi></span>
@@ -108,6 +112,7 @@ export function TransactionList({ rows, today, accountId }: { rows: Transaction[
                 <Money baisa={row.amount_baisa} prefix={prefix} />
                 {row.is_voided && <span className="block text-xs"><Status tone="warning">ملغاة</Status></span>}
                 {!row.is_voided && row.effective_on > today && <span className="block text-xs"><Status>بتاريخ لاحق</Status></span>}
+                {!row.is_voided && row.is_corrected && <span className="block text-xs"><Status>معدّلة</Status></span>}
               </span>
               <ChevronLeft aria-hidden="true" className="hidden size-4 text-muted sm:block" />
             </Link>
@@ -118,13 +123,22 @@ export function TransactionList({ rows, today, accountId }: { rows: Transaction[
   );
 }
 
-export function HistoryPages({ path, page, hasMore }: { path: string; page: number; hasMore: boolean }) {
+export function HistoryPages({ path, page, hasMore, pageKey = "page", label = "صفحات المعاملات" }: {
+  path: string; page: number; hasMore: boolean; pageKey?: string; label?: string;
+}) {
   if (page === 1 && !hasMore) return null;
+  function pageHref(number: number) {
+    const [pathname, query] = path.split("?");
+    const params = new URLSearchParams(query);
+    if (number > 1) params.set(pageKey, String(number));
+    else params.delete(pageKey);
+    return pathname + (params.size ? "?" + params : "");
+  }
   return (
-    <nav aria-label="صفحات المعاملات" className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-      {page > 1 && <Link href={page > 2 ? path + "?page=" + (page - 1) : path} className={secondary}>الصفحة السابقة</Link>}
+    <nav aria-label={label} className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+      {page > 1 && <Link href={pageHref(page - 1)} className={secondary}>الصفحة السابقة</Link>}
       <span className="text-muted">صفحة <bdi dir="ltr">{page}</bdi></span>
-      {hasMore && <Link href={path + "?page=" + (page + 1)} className={secondary}>الصفحة التالية</Link>}
+      {hasMore && <Link href={pageHref(page + 1)} className={secondary}>الصفحة التالية</Link>}
     </nav>
   );
 }

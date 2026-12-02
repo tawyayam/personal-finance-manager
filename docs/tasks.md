@@ -9,7 +9,6 @@ Use the [PRD](PRD.md) for product scope and the [design specification](DESIGN.md
 | Available Personal Funds | Approve the exact calculation after resolving the questions below. | Milestone 2 sign-off |
 | Historical entries and reporting periods | Specify which historical dates are valid, how entries dated on or before the workspace opening date reconcile with opening records when permitted, how opening entries appear in history, and which time zone defines the Gregorian reporting month. | Milestone 2 sign-off |
 | Balance and movement limits | Confirm when negative account balances are allowed, which limits apply to repayments, returns, allocations, and releases, and whether inactive accounts may be used for new movements. For entrusted money, clarify how a withdrawal differs from a return and how each affects the liability and associated account. | Milestone 2 sign-off |
-| Corrections and change history | Confirm which posted records can be edited or deleted, how to handle changes with dependent records such as repayments, and when a correction would instead require a reversal or be rejected. The PRD requires traceability and movement histories. Confirm whether v1 also needs a user-visible edit and deletion history, what it would show, and how long it is retained. | Milestone 2 sign-off for the data model, then milestone 5 for the correction workflow and milestone 10 for any approved history UI |
 | Restore behavior | Confirm whether restoration replaces a workspace, merges records, or offers both. Define conflicts, duplicates, repeated imports, and any applicable history retention. Assess the effect on schema and relationships in milestone 2 and approve the product behavior before building restore. | Milestone 2 sign-off for any storage requirements, then milestone 11 for the restore workflow |
 
 ### Available Personal Funds
@@ -196,20 +195,22 @@ All five metrics are separately labeled and agree for the same workspace and rep
 
 ## 10. Transaction search, filtering, and change history
 
+**Status** Implemented. The Supabase migration is applied. Exact-amount filters, paginated history, revision integrity, and owner isolation passed verification.
+
 **Objective**  
 Make transactions easy to find and ensure users can trace corrections through the approved history.
 
 **Dependencies**  
-Milestone 5 for transaction data and milestones 6–8 for linked movements. Any separate change history depends on its approval in milestone 2.
+Milestone 5 for transaction data and saved revision snapshots, and milestones 6–8 for linked movements.
 
 **Main tasks**
 
 - Implement search and combinable filters for date or date range, amount, account, transaction type, category, and description where applicable.
 - Show active filters, clear results and no-results feedback, and preserve filter state when returning from details.
-- Verify that account, obligation, and repayment histories reflect permitted corrections. If a separate edit or deletion history is approved for v1, implement the approved view using the agreed fields and retention rules.
+- Show saved edit and void revisions under the current transaction ID for as long as the workspace retains them. Verify that account, obligation, repayment, and savings histories reflect permitted corrections.
 
 **Completion criteria**  
-Each PRD filter works alone and in combination, with results limited to the signed-in user. Opening and correcting a record produces consistent transaction and related movement histories. Any separately approved history can be reconciled to the affected records.
+Each PRD filter works alone and in combination, with results limited to the signed-in user. A corrected or voided record retains its ID and appears once in search. Transaction revisions reconcile to their saved snapshots and related movement histories.
 
 ## 11. Data export and restore
 
