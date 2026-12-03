@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BudgetUsageSummary } from "@/features/budget/usage";
+import { BudgetDifference, BudgetUsageSummary } from "@/features/budget/usage";
 import { budgetHref } from "@/features/budget/model";
 import { DateValue, Heading, LoadError, Money, panel, secondary, TransactionList } from "@/features/core/presentation";
 import { loadDashboard } from "./data";
@@ -10,6 +10,7 @@ export async function Dashboard() {
   const data = await loadDashboard();
   const categoryLimits = data?.status === "ready"
     ? data.budget.categories.filter((category) => category.limit_baisa !== null) : [];
+  const featuredCategory = data?.status === "ready" ? data.featuredCategory : undefined;
   return (
     <>
       <Heading title="الرئيسية" action={{ title: "إضافة معاملة", href: "/transactions/new", create: true }} />
@@ -51,6 +52,13 @@ export async function Dashboard() {
                   </Link>
                 </div>
                 <BudgetUsageSummary value={data.budget.overall} title="الإنفاق الإجمالي" />
+                {featuredCategory && featuredCategory.remaining_baisa !== null && (
+                  <dl className="mt-3 border-t border-divider pt-3 text-sm">
+                    <BudgetDifference amount={featuredCategory.remaining_baisa}
+                      label={<><bdi>{featuredCategory.name}</bdi> · المتبقي</>}
+                      exceededLabel={<><bdi>{featuredCategory.name}</bdi> · مقدار التجاوز</>} />
+                  </dl>
+                )}
                 {data.budget.overall.limit_baisa === null && categoryLimits.length > 0 &&
                   <p className="mt-2 text-sm text-muted">حدود التصنيفات متاحة في تقرير أداء الميزانية.</p>}
               </div>

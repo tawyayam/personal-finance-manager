@@ -1,7 +1,22 @@
+import type { ReactNode } from "react";
 import { AmountProgress, Money, Status } from "@/features/core/presentation";
 import type { BudgetUsage } from "./model";
 
-export function BudgetUsageSummary({ value, title }: { value: BudgetUsage; title: string }) {
+export function BudgetDifference({ amount, label, exceededLabel }: {
+  amount: string; label: ReactNode; exceededLabel: ReactNode;
+}) {
+  const exceeded = amount.startsWith("-");
+  return (
+    <div>
+      <dt className={exceeded ? "wrap-anywhere text-warning" : "wrap-anywhere text-muted"}>{exceeded ? exceededLabel : label}</dt>
+      <dd className={exceeded ? "font-semibold text-warning" : "font-medium"}>
+        <Money baisa={exceeded ? amount.slice(1) : amount} />
+      </dd>
+    </div>
+  );
+}
+
+export function BudgetUsageSummary({ value, title, unallocated }: { value: BudgetUsage; title: string; unallocated?: string | null }) {
   const exceeded = value.remaining_baisa?.startsWith("-") ?? false;
   return (
     <div className="space-y-3">
@@ -10,12 +25,8 @@ export function BudgetUsageSummary({ value, title }: { value: BudgetUsage; title
           {value.limit_baisa === null ? "غير محدد" : <Money baisa={value.limit_baisa} />}
         </dd></div>
         <div><dt className="text-muted">الإنفاق الفعلي</dt><dd className="font-medium"><Money baisa={value.spent_baisa} /></dd></div>
-        {value.remaining_baisa !== null && <div>
-          <dt className={exceeded ? "text-warning" : "text-muted"}>{exceeded ? "مقدار التجاوز" : "المتبقي"}</dt>
-          <dd className={exceeded ? "font-semibold text-warning" : "font-medium"}>
-            <Money baisa={exceeded ? value.remaining_baisa.slice(1) : value.remaining_baisa} />
-          </dd>
-        </div>}
+        {value.remaining_baisa !== null && <BudgetDifference amount={value.remaining_baisa} label="المتبقي" exceededLabel="مقدار التجاوز" />}
+        {unallocated != null && <BudgetDifference amount={unallocated} label="غير موزّع" exceededLabel="موزّع فوق الحد الإجمالي" />}
       </dl>
       {value.limit_baisa === "0" ? <Status tone={exceeded ? "warning" : "neutral"}>
         {exceeded ? "تم تجاوز الحد" : "ضمن الحد"}

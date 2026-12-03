@@ -1,24 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { z } from "zod";
 import { historyPage } from "@/features/core/model";
 import { DateValue, Heading, inputStyle, LoadError, Money, panel, secondary, Status } from "@/features/core/presentation";
-import { loadBudgetWorkspace, saveBudgetLimit } from "./data";
-import { BudgetLimitForm } from "./form";
-import { budgetHref, budgetsPath, monthInput } from "./model";
+import { loadBudgetWorkspace, saveBudgetLimit, saveDashboardBudgetCategory } from "./data";
+import { BudgetLimitForm, DashboardCategoryForm } from "./form";
+import { budgetCategoryId, budgetHref, budgetsPath, monthInput } from "./model";
 import { BudgetUsageSummary } from "./usage";
 
 export async function BudgetScreen({ query }: {
   query: { month?: string | string[]; category?: string | string[]; edit?: string | string[]; page?: string | string[]; saved?: string | string[] };
 }) {
   const month = monthInput.safeParse(query.month).data;
-  const category = z.guid().safeParse(query.category).data;
+  const category = budgetCategoryId.safeParse(query.category).data;
   const page = historyPage(query.page);
   const result = await loadBudgetWorkspace(month, category, page);
   if (result === "category-missing") notFound();
   if (!result) return <><Heading title="الميزانيات" /><LoadError href={month ? budgetHref(month) : budgetsPath} /></>;
 
-  const { subject, workspace } = result;
+  const { subject, workspace, dashboardCategoryId, unallocated } = result;
   const selectedMonth = workspace.month_start.slice(0, 7);
   const limit = query.edit === "overall" ? workspace.overall : workspace.categories.find((item) => item.id === query.edit);
   const editCategory = query.edit === "overall" ? undefined : workspace.categories.find((item) => item.id === query.edit);
@@ -29,6 +28,11 @@ export async function BudgetScreen({ query }: {
   async function save(values: Record<string, string>) {
     "use server";
     return saveBudgetLimit(subject, selectedMonth, editCategoryId, version, values);
+  }
+
+  async function selectDashboardCategory(_previous: string | null, data: FormData) {
+    "use server";
+    return saveDashboardBudgetCategory(subject, selectedMonth, data.get("category"));
   }
 
   return (
@@ -61,7 +65,7 @@ export async function BudgetScreen({ query }: {
             {workspace.overall.limit_baisa === null ? "تعيين الحد" : "تعديل الحد"}
           </Link>
         </div>
-        <BudgetUsageSummary title="الإنفاق الإجمالي" value={workspace.overall} />
+        <BudgetUsageSummary title="الإنفاق الإجمالي" value={workspace.overall} unallocated={unallocated} />
       </section>
       <section className="mb-6" aria-labelledby="budget-categories">
         <h2 id="budget-categories" className="mb-3 text-xl font-semibold">حدود التصنيفات</h2>
@@ -82,6 +86,9 @@ export async function BudgetScreen({ query }: {
                     <Link className="inline-flex min-h-11 items-center hover:underline" href={budgetHref(selectedMonth, { category: item.id }) + "#budget-expenses"}>
                       عرض المصروفات
                     </Link>
+                    {(item.limit_baisa !== null || dashboardCategoryId === item.id) &&
+                      <DashboardCategoryForm categoryId={item.id} name={item.name}
+                        selected={dashboardCategoryId === item.id} save={selectDashboardCategory} />}
                   </div>
                 </div>
                 <BudgetUsageSummary title={item.name} value={item} />

@@ -1,6 +1,8 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
+import { readDashboardBudgetCategory } from "@/features/budget/dashboard-preference";
+import { findDashboardBudgetCategory } from "@/features/budget/model";
 import { pageSize } from "@/features/core/model";
 import { createRequestAuthClient, getAuthConfig, getGoogleSessionUser } from "@/lib/supabase/server";
 import { dashboardSchema, reportSchema, type ReportFilters } from "./model";
@@ -9,8 +11,9 @@ async function reportClient() {
   const config = getAuthConfig();
   if (!config) redirect("/login");
   const client = await createRequestAuthClient(config);
-  if (!(await getGoogleSessionUser(client))) redirect("/login");
-  return client;
+  const subject = await getGoogleSessionUser(client);
+  if (!subject) redirect("/login");
+  return { client, subject };
 }
 
 function handleAccessError(code?: string) {
@@ -19,14 +22,19 @@ function handleAccessError(code?: string) {
 }
 
 export async function loadDashboard() {
-  const client = await reportClient();
-  const { data, error } = await client.rpc("get_dashboard");
+  const { client, subject } = await reportClient();
+  const [{ data, error }, dashboardCategoryId] = await Promise.all([
+    client.rpc("get_dashboard"), readDashboardBudgetCategory(client, subject),
+  ]);
   handleAccessError(error?.code);
-  return error ? null : dashboardSchema.safeParse(data).data ?? null;
+  const dashboard = error ? null : dashboardSchema.safeParse(data).data ?? null;
+  return dashboard?.status === "ready" ? {
+    ...dashboard, featuredCategory: findDashboardBudgetCategory(dashboard.budget.categories, dashboardCategoryId),
+  } : dashboard;
 }
 
 export async function loadReport(filters: ReportFilters) {
-  const client = await reportClient();
+  const { client } = await reportClient();
   const { data, error } = await client.rpc("get_financial_report", {
     view_name: filters.view,
     from_on: filters.from || null,
