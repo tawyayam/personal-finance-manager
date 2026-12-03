@@ -18,9 +18,9 @@ export function WorkspaceNavigation() {
   return (
     <nav
       aria-label="التنقل الرئيسي"
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-divider bg-surface px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:static lg:col-start-1 lg:row-start-2 lg:border-e lg:border-t-0 lg:bg-surface-subtle lg:p-4"
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-divider bg-surface px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:static lg:shrink-0 lg:border-t-0 lg:bg-transparent lg:p-4"
     >
-      <ul role="list" className="grid grid-cols-4 gap-2 lg:sticky lg:top-4 lg:grid-cols-1">
+      <ul role="list" className="grid grid-cols-4 gap-2 lg:grid-cols-1">
         {destinations.map(({ href, label, icon: Icon }) => {
           const isCurrentPage = pathname === href;
           const isCurrentSection = href !== "/" && pathname.startsWith(`${href}/`);
