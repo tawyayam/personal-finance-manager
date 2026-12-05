@@ -5,21 +5,18 @@ import { redirect } from "next/navigation";
 import { financialWriteError, type CoreResult } from "@/features/core/actions";
 import { pageSize } from "@/features/core/model";
 import { createRequestAuthClient, getAuthConfig, getGoogleSessionUser } from "@/lib/supabase/server";
+import { readGoogleWorkspace } from "@/lib/supabase/workspace-read";
 import { readDashboardBudgetCategory, writeDashboardBudgetCategory } from "./dashboard-preference";
 import { budgetAllocationBalance, budgetCategoryId, budgetWorkspaceSchema, budgetsPath, capDraft, findDashboardBudgetCategory, monthInput } from "./model";
 
 export async function loadBudgetWorkspace(month?: string, category?: string, page = 1) {
-  const config = getAuthConfig();
-  if (!config) redirect("/login");
-  const client = await createRequestAuthClient(config);
-  const subject = await getGoogleSessionUser(client);
-  if (!subject) redirect("/login");
-  const [{ data, error }, dashboardCategoryId] = await Promise.all([
+  const { result, subject } = await readGoogleWorkspace((client, verifiedUser) => Promise.all([
     client.rpc("get_budget_workspace", {
       month_key: month ? month + "-01" : null, category_key: category ?? null, page_offset: (page - 1) * pageSize,
     }),
-    readDashboardBudgetCategory(client, subject),
-  ]);
+    verifiedUser.then((id) => readDashboardBudgetCategory(client, id)),
+  ]));
+  const [{ data, error }, dashboardCategoryId] = result;
   if (error?.code === "P5002") redirect("/setup");
   if (error?.code === "42501" || error?.code === "PGRST301") redirect("/login");
   if (error?.code === "PT404") return "category-missing";

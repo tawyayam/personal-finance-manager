@@ -12,9 +12,8 @@ export default async function WorkspaceLayout({ children }: LayoutProps<"/">) {
   if (!config) redirect("/login");
 
   const supabase = await createRequestAuthClient(config);
-  const identity = await getGoogleAccountIdentity(supabase);
+  const [identity, setup] = await Promise.all([getGoogleAccountIdentity(supabase), getSetupStatus(supabase)]);
   if (!identity) redirect("/login");
-  const setup = await getSetupStatus(supabase);
   if (!setup?.opening_date) redirect("/setup");
 
   return (

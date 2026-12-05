@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import type { CoreResult } from "./actions";
 import { categoryKindSchema, coreTransactionKindSchema, coreTransactionKinds, type Account, type Category, type Transaction, type CoreTransactionKind } from "./model";
@@ -179,6 +179,7 @@ export function FinancialForm({ save, confirmation, submit = "حفظ", children,
   const [failure, setFailure] = useState<FormState | null>(null);
   const [notice, setNotice] = useState("");
   const [pending, startTransition] = useTransition();
+  const submitting = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -190,9 +191,10 @@ export function FinancialForm({ save, confirmation, submit = "حفظ", children,
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (submitting.current || pending) return;
     const formData = new FormData(event.currentTarget);
     const values: FormValues = Object.fromEntries(Array.from(formData, ([key, value]) => [key, String(value)]));
+    submitting.current = true;
     setFailure(null);
     setNotice("");
     startTransition(async () => {
@@ -207,14 +209,17 @@ export function FinancialForm({ save, confirmation, submit = "حفظ", children,
         const href = successHref?.(result.id);
         if (href) router.push(keepTransactionSearch(href, window.location));
         else setNotice(successMessage);
-      } catch {
+      } catch (error) {
+        unstable_rethrow(error);
         setFailure({ message: "تعذّر الاتصال للحفظ. حاول مرة أخرى، وستبقى البيانات في النموذج." });
+      } finally {
+        submitting.current = false;
       }
     });
   }
 
   const form = (
-    <form noValidate onSubmit={onSubmit} className="space-y-4">
+    <form noValidate onSubmit={onSubmit} aria-busy={pending} className="space-y-4">
       <fieldset disabled={pending} className="space-y-4">
         {children?.(failure?.fields)}
         <div ref={footerRef} className="space-y-4">
@@ -226,11 +231,14 @@ export function FinancialForm({ save, confirmation, submit = "حفظ", children,
           )}
           {notice && !confirmation && <p role="status" className="text-sm text-success">{notice}</p>}
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className={primary + " cursor-pointer"}>{pending ? "جارٍ الحفظ…" : confirmation?.submit ?? submit}</button>
+            <button type="submit" disabled={pending} className={primary + " cursor-pointer disabled:cursor-wait"}>
+              {pending ? "جارٍ الحفظ…" : confirmation?.submit ?? submit}
+            </button>
             {confirmation && <button type="button" className={secondary + " cursor-pointer"} onClick={() => dialog.current?.close()}>رجوع</button>}
           </div>
         </div>
       </fieldset>
+      {pending && <p role="status" className="sr-only">جارٍ الحفظ…</p>}
     </form>
   );
 

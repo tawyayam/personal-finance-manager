@@ -2,6 +2,7 @@ import "server-only";
 
 import { notFound, redirect } from "next/navigation";
 import { createRequestAuthClient, getAuthConfig, getGoogleSessionUser } from "@/lib/supabase/server";
+import { readGoogleWorkspace } from "@/lib/supabase/workspace-read";
 import { coreWorkspaceSchema, pageSize, type CoreView } from "./model";
 import { transactionHistorySchema, transactionSearchSchema, type TransactionFilters } from "./transaction-search-model";
 
@@ -32,8 +33,7 @@ export async function loadCoreWorkspace(viewName: CoreView, recordId?: string, p
 }
 
 export async function searchTransactions(filters: TransactionFilters, page: number) {
-  const { client } = await coreClient();
-  const { data, error } = await client.rpc("search_transactions", {
+  const { result } = await readGoogleWorkspace((client) => client.rpc("search_transactions", {
     from_on: filters.from || null,
     through_on: filters.through || null,
     amount_baisa: filters.amount || null,
@@ -42,7 +42,8 @@ export async function searchTransactions(filters: TransactionFilters, page: numb
     category_key: filters.category || null,
     description_query: filters.q || null,
     page_offset: (page - 1) * pageSize,
-  });
+  }));
+  const { data, error } = result;
   requireWorkspaceAccess(error?.code);
   if (error?.code === "PT404" || error?.code === "22023") return "invalid";
   return !error ? transactionSearchSchema.safeParse(data).data ?? null : null;

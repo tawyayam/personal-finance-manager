@@ -2,6 +2,18 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createAuthClient, getAuthConfig, hasGoogleSession } from "@/lib/supabase/server";
 
 export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  const hasFinancialForm = path === "/setup" || path === "/more/categories"
+    || /^\/more\/(?:entrusted-money|receivables|payables|budgets|savings)(?:\/|$)/.test(path)
+    || /^\/(?:accounts|transactions)(?:\/|$)/.test(path);
+  if (hasFinancialForm && request.method === "POST" && request.headers.has("next-action")) {
+    // These actions already verify and can refresh the session with a writable client.
+    // Let them return an expired-session error in the form so its inputs stay visible.
+    const action = NextResponse.next({ request });
+    action.headers.set("Cache-Control", "private, no-store");
+    return action;
+  }
+
   const authConfig = getAuthConfig();
   let response = NextResponse.next({ request });
 
@@ -27,16 +39,6 @@ export async function proxy(request: NextRequest) {
       response.headers.set("Cache-Control", "private, no-store");
       return response;
     }
-  }
-
-  const path = request.nextUrl.pathname;
-  const hasFinancialForm = path === "/setup" || path === "/more/categories"
-    || /^\/more\/(?:entrusted-money|receivables|payables|budgets|savings)(?:\/|$)/.test(path)
-    || /^\/(?:accounts|transactions)(?:\/|$)/.test(path);
-  // Financial actions verify the session and can tell an expired form to sign in again.
-  if (hasFinancialForm && request.method === "POST" && request.headers.has("next-action")) {
-    response.headers.set("Cache-Control", "private, no-store");
-    return response;
   }
 
   const login = NextResponse.redirect(new URL("/login", authConfig?.appUrl ?? request.url));

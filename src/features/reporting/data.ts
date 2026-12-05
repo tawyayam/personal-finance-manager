@@ -5,6 +5,7 @@ import { readDashboardBudgetCategory } from "@/features/budget/dashboard-prefere
 import { findDashboardBudgetCategory } from "@/features/budget/model";
 import { pageSize } from "@/features/core/model";
 import { createRequestAuthClient, getAuthConfig, getGoogleSessionUser } from "@/lib/supabase/server";
+import { readGoogleWorkspace } from "@/lib/supabase/workspace-read";
 import { dashboardSchema, reportSchema, type ReportFilters } from "./model";
 
 async function reportClient() {
@@ -22,10 +23,10 @@ function handleAccessError(code?: string) {
 }
 
 export async function loadDashboard() {
-  const { client, subject } = await reportClient();
-  const [{ data, error }, dashboardCategoryId] = await Promise.all([
-    client.rpc("get_dashboard"), readDashboardBudgetCategory(client, subject),
-  ]);
+  const { result } = await readGoogleWorkspace((client, verifiedUser) => Promise.all([
+    client.rpc("get_dashboard"), verifiedUser.then((subject) => readDashboardBudgetCategory(client, subject)),
+  ]));
+  const [{ data, error }, dashboardCategoryId] = result;
   handleAccessError(error?.code);
   const dashboard = error ? null : dashboardSchema.safeParse(data).data ?? null;
   return dashboard?.status === "ready" ? {

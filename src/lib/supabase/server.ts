@@ -1,5 +1,6 @@
 import { createServerClient, type CookieMethodsServer } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 
 type AuthConfig = {
   supabaseUrl: string;
@@ -25,7 +26,7 @@ function readOrigin(value: string | undefined) {
   }
 }
 
-export function getAuthConfig(): AuthConfig | null {
+export const getAuthConfig = cache(function getAuthConfig(): AuthConfig | null {
   const supabaseUrl = readOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL);
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
   const appUrl = readOrigin(process.env.APP_URL);
@@ -35,7 +36,7 @@ export function getAuthConfig(): AuthConfig | null {
   }
 
   return { supabaseUrl, publishableKey, appUrl };
-}
+});
 
 export function createAuthClient(config: AuthConfig, cookieMethods: CookieMethodsServer) {
   return createServerClient(config.supabaseUrl, config.publishableKey, {
@@ -49,7 +50,7 @@ export function createAuthClient(config: AuthConfig, cookieMethods: CookieMethod
   });
 }
 
-export async function createRequestAuthClient(config: AuthConfig, writable = false) {
+async function requestAuthClient(config: AuthConfig, writable: boolean) {
   const cookieStore = await cookies();
 
   return createAuthClient(config, {
@@ -65,7 +66,14 @@ export async function createRequestAuthClient(config: AuthConfig, writable = fal
   });
 }
 
-async function getGoogleSessionClaims(client: ReturnType<typeof createAuthClient>) {
+// Share read-only session verification between a layout and its page render.
+const readRequestAuthClient = cache((config: AuthConfig) => requestAuthClient(config, false));
+
+export async function createRequestAuthClient(config: AuthConfig, writable = false) {
+  return writable ? requestAuthClient(config, true) : readRequestAuthClient(config);
+}
+
+const getGoogleSessionClaims = cache(async function getGoogleSessionClaims(client: ReturnType<typeof createAuthClient>) {
   const { data, error } = await client.auth.getClaims();
   const claims = data?.claims;
 
@@ -76,7 +84,7 @@ async function getGoogleSessionClaims(client: ReturnType<typeof createAuthClient
     && claims.app_metadata?.provider === "google"
     && claims.amr?.some((entry) => typeof entry === "object" && entry?.method === "oauth") === true;
   return isGoogleSession ? claims : null;
-}
+});
 
 export async function getGoogleSessionUser(client: ReturnType<typeof createAuthClient>) {
   return (await getGoogleSessionClaims(client))?.sub ?? null;

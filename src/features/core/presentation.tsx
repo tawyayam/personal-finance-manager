@@ -1,5 +1,6 @@
 import { ArrowLeft, ChevronLeft, Plus } from "lucide-react";
 import Link from "next/link";
+import { NavigationPending } from "@/components/shared/navigation-pending";
 import { transactionLocation } from "./transaction-search-model";
 import { formatBaisa } from "@/features/setup/model";
 import { transactionLabel, type Transaction } from "./model";
@@ -47,17 +48,19 @@ export function Heading({ title, action, back }: {
   return (
     <header className="mb-6">
       {back && (
-        <Link href={back.href} className="mb-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-accent hover:underline">
+        <Link href={back.href} className="relative mb-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-accent hover:underline">
           <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
           {back.title}
+          <NavigationPending />
         </Link>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="min-w-0 wrap-anywhere text-3xl font-semibold leading-tight"><bdi>{title}</bdi></h1>
         {action && (
-          <Link href={action.href} className={primary}>
+          <Link href={action.href} className={"relative " + primary}>
             {action.create && <Plus aria-hidden="true" className="size-4" />}
             {action.title}
+            <NavigationPending />
           </Link>
         )}
       </div>

@@ -2,6 +2,7 @@ import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { signOut } from "@/app/auth/actions";
+import { NavigationPending } from "@/components/shared/navigation-pending";
 import { moreSections, workspaceRoutes } from "@/lib/workspace-routes";
 
 export const metadata: Metadata = { title: workspaceRoutes.more.label };
@@ -15,10 +16,12 @@ export default function MorePage() {
           <li key={slug} className="first:[&>a]:rounded-t-lg last:[&>a]:rounded-b-lg">
             <Link
               href={`${workspaceRoutes.more.href}/${slug}`}
-              className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 font-medium hover:bg-surface-hover sm:px-6"
+              prefetch={false}
+              className="relative flex min-h-12 items-center justify-between gap-3 px-4 py-3 font-medium hover:bg-surface-hover sm:px-6"
             >
               <span className="min-w-0 wrap-anywhere">{label}</span>
               <ChevronLeft aria-hidden="true" className="size-5 shrink-0 text-muted" />
+              <NavigationPending />
             </Link>
           </li>
         ))}
